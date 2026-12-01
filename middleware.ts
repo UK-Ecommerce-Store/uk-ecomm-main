@@ -13,7 +13,7 @@ function isAllowedOrigin(origin: string): boolean {
   );
 }
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const origin = request.headers.get("origin") ?? "";
   const allowed = isAllowedOrigin(origin);
 

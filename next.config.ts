@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
     "*.ngrok-free.app",
+    "10.229.9.5",
   ],
 
   images: {
@@ -49,8 +50,5 @@ const nextConfig: NextConfig = {
     ];
   },
 };
-module.exports = {
-  allowedDevOrigins: ['10.229.9.5'],
-}
 
 export default nextConfig;
