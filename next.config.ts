@@ -1,10 +1,14 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: [
-    "*.ngrok-free.app",
-    "10.229.9.5",
-  ],
+  allowedDevOrigins: isDev
+    ? [
+        "*.ngrok-free.app",
+        "10.229.9.5"
+      ]
+    : [],
 
   images: {
     remotePatterns: [

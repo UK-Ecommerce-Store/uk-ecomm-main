@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 
+const isDev = process.env.NODE_ENV === "development";
+
 const ngrokOriginPattern =
   /^https:\/\/[a-zA-Z0-9-]+\.ngrok-free\.app$/;
 
 const localOriginPattern =
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+const devIpPattern = /^https?:\/\/10\.229\.9\.5(:\d+)?$/;
+
 function isAllowedOrigin(origin: string): boolean {
+  if (!isDev) {
+    // In production, only allow same-origin or no origin (server-to-server)
+    return false;
+  }
   return (
     ngrokOriginPattern.test(origin) ||
-    localOriginPattern.test(origin)
+    localOriginPattern.test(origin) ||
+    devIpPattern.test(origin)
   );
 }
 
