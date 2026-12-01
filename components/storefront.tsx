@@ -43,18 +43,6 @@ export default function Storefront({ user, categories }: { user?: { name: string
 
           <div className="relative overflow-hidden">
             <div className="absolute inset-0 w-full h-full bg-cover bg-center" style={{ backgroundImage: "url('/surat.jpg')" }} />
-            <div className="relative z-10">
-              <div className="container-shell flex items-center justify-center h-full">
-                <div className="flex flex-col items-center justify-center py-24 px-6 lg:py-32 lg:px-12">
-                  <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[#eef8d8] px-3 py-2 text-xs font-extrabold uppercase tracking-[.06em] text-[#247b32]"><MapPin size={14}/> Only in Surat</div>
-                  <h1 className="mt-7 max-w-full text-[44px] font-black leading-[1.04] tracking-[-.055em] text-[#151815] sm:text-6xl lg:text-[64px]">
-                    <span className="block">Everything Surat Needs,</span>
-                    <span className="block">Delivered in 2 Hrs or Less!</span>
-                  </h1>
-                  <p className="mt-5 max-w-full text-base leading-7 text-[#4f5851] sm:text-lg">we deliver everything across Surat in 2 hours or less.</p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
