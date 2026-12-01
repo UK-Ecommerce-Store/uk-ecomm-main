@@ -8,15 +8,20 @@ import { SiteHeader } from "@/components/site-header";
 import type { Category } from "@/lib/contracts";
 
 const categoryFallback = [
-  { name: "Grocery", slug: "grocery", icon: "🥬" },
-  { name: "Electronics", slug: "electronics", icon: "🎧" },
-  { name: "Fashion", slug: "fashion", icon: "👕" },
-  { name: "Home & Kitchen", slug: "home-kitchen", icon: "🍳" },
-  { name: "Beauty", slug: "beauty", icon: "🧴" },
-  { name: "Baby Care", slug: "baby-care", icon: "🧸" },
-  { name: "Sports", slug: "sports", icon: "🏏" },
-  { name: "Stationery", slug: "stationery", icon: "✏️" },
+  { name: "Grocery", slug: "grocery", icon: "/icons/grocery.svg" },
+  { name: "Electronics", slug: "electronics", icon: "/icons/electronics.svg" },
+  { name: "Fashion", slug: "fashion", icon: "/icons/fashion.svg" },
+  { name: "Home & Kitchen", slug: "home-kitchen", icon: "/icons/home-kitchen.svg" },
+  { name: "Beauty", slug: "beauty", icon: "/icons/beauty.svg" },
+  { name: "Baby Care", slug: "baby-care", icon: "/icons/baby-care.svg" },
+  { name: "Sports", slug: "sports", icon: "/icons/sports.svg" },
+  { name: "Stationery", slug: "stationery", icon: "/icons/stationery.svg" },
 ];
+
+function resolveIcon(icon: string | undefined, index: number): string {
+  if (icon && icon.startsWith("/icons/")) return icon;
+  return categoryFallback[index % categoryFallback.length].icon;
+}
 
 export default function Storefront({ user, categories }: { user?: { name: string; role: string } | null; categories: Category[] }) {
   const visibleCategories = (categories.length ? categories : categoryFallback).slice(0, 8);
@@ -29,17 +34,27 @@ export default function Storefront({ user, categories }: { user?: { name: string
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45 }} className="relative z-10 flex flex-col justify-center py-12 pr-6 lg:py-16">
             <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[#eef8d8] px-3 py-2 text-xs font-extrabold uppercase tracking-[.06em] text-[#247b32]"><MapPin size={14}/> Only in Surat</div>
             <h1 className="mt-7 max-w-[700px] text-[44px] font-black leading-[1.04] tracking-[-.055em] text-[#151815] sm:text-6xl lg:text-[64px]">Everything Surat Needs,<br/><span className="text-[#079a31]">Delivered in 2 Hrs or Less!</span></h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-[#4f5851] sm:text-lg">From groceries to gadgets, shop everyday essentials with live stock and local delivery across Surat.</p>
+            <p className="mt-5 max-w-xl text-base leading-7 text-[#4f5851] sm:text-lg">we deliver everything across Surat in 2 hours or less.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/shop" className="inline-flex items-center gap-2 rounded-lg bg-[#079a31] px-7 py-4 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(7,154,49,.2)] transition hover:bg-[#07852b]">Shop Now <ArrowRight size={17}/></Link>
               <a href="#categories" className="inline-flex items-center gap-2 rounded-lg border border-[#9bcda7] bg-white px-7 py-4 text-sm font-extrabold text-[#172019]">Shop by Category</a>
             </div>
           </motion.div>
 
-          <div className="surat-scene relative min-h-[330px] lg:min-h-[430px]">
-            <div className="absolute left-[10%] top-[18%] h-24 w-2 rounded-full bg-[#32463a]/40"/>
-            <div className="absolute left-[8.5%] top-[15%] size-9 rounded-full border-[7px] border-[#e84c3d] bg-white shadow-lg"/>
-            <div className="absolute bottom-[20%] left-[15%] rounded-xl bg-white/90 px-4 py-3 shadow-xl backdrop-blur-sm"><span className="block text-[10px] font-extrabold uppercase tracking-[.13em] text-[#728078]">UK Store</span><strong className="mt-1 block text-sm">Fast local dispatch</strong></div>
+          <div className="relative overflow-hidden">
+            <div className="absolute inset-0 w-full h-full bg-cover bg-center" style={{ backgroundImage: "url('/surat.jpg')" }} />
+            <div className="relative z-10">
+              <div className="container-shell flex items-center justify-center h-full">
+                <div className="flex flex-col items-center justify-center py-24 px-6 lg:py-32 lg:px-12">
+                  <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[#eef8d8] px-3 py-2 text-xs font-extrabold uppercase tracking-[.06em] text-[#247b32]"><MapPin size={14}/> Only in Surat</div>
+                  <h1 className="mt-7 max-w-full text-[44px] font-black leading-[1.04] tracking-[-.055em] text-[#151815] sm:text-6xl lg:text-[64px]">
+                    <span className="block">Everything Surat Needs,</span>
+                    <span className="block">Delivered in 2 Hrs or Less!</span>
+                  </h1>
+                  <p className="mt-5 max-w-full text-base leading-7 text-[#4f5851] sm:text-lg">we deliver everything across Surat in 2 hours or less.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -60,8 +75,7 @@ export default function Storefront({ user, categories }: { user?: { name: string
         <div className="hide-scrollbar flex gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-4 xl:grid-cols-8">
           {visibleCategories.map((category, index) => {
             const entry = category as Category & { icon?: string };
-            const fallback = categoryFallback[index % categoryFallback.length];
-            return <motion.div key={entry.slug} whileHover={{ y: -4 }} className="min-w-[132px]"><Link href={`/shop?category=${encodeURIComponent(entry.slug)}`} className="block rounded-xl border border-[#e6ece5] bg-[#f8faf7] p-4 text-center transition hover:border-[#c8ddca] hover:bg-white"><span className="mx-auto grid size-20 place-items-center rounded-xl bg-white text-4xl shadow-[0_4px_15px_rgba(29,66,35,.06)]">{entry.icon || fallback.icon}</span><strong className="mt-3 block text-xs leading-4">{entry.name}</strong></Link></motion.div>;
+            return <motion.div key={entry.slug} whileHover={{ y: -4 }} className="min-w-[132px]"><Link href={`/shop?category=${encodeURIComponent(entry.slug)}`} className="block rounded-xl border border-[#e6ece5] bg-[#f8faf7] p-4 text-center transition hover:border-[#c8ddca] hover:bg-white"><span className="mx-auto grid size-20 place-items-center rounded-xl bg-white text-4xl shadow-[0_4px_15px_rgba(29,66,35,.06)]"><img src={resolveIcon(entry.icon, index)} alt={entry.name} className="size-12 object-contain" /></span><strong className="mt-3 block text-xs leading-4">{entry.name}</strong></Link></motion.div>;
           })}
         </div>
       </section>
@@ -69,7 +83,7 @@ export default function Storefront({ user, categories }: { user?: { name: string
       <section className="container-shell pb-14 md:pb-20">
         <div className="overflow-hidden rounded-2xl border border-[#dce7dc] bg-gradient-to-r from-[#f1f8ef] via-white to-[#f7fbf5]">
           <div className="grid lg:grid-cols-[330px_1fr]">
-            <div className="flex items-center gap-5 border-b border-[#dce7dc] p-7 lg:border-b-0 lg:border-r"><div className="grid size-20 shrink-0 place-items-center rounded-full bg-[#079a31] text-4xl shadow-lg">🛵</div><div><h2 className="text-2xl font-black leading-tight tracking-[-.04em]">Why Shop with<br/><span className="text-[#079a31]">UK Store?</span></h2></div></div>
+            <div className="flex items-center gap-5 border-b border-[#dce7dc] p-7 lg:border-b-0 lg:border-r"><div className="grid size-20 shrink-0 place-items-center rounded-full bg-[#079a31] text-4xl shadow-lg"><img src="/icons/scooter.svg" alt="Scooter delivery" className="size-14" /></div><div><h2 className="text-2xl font-black leading-tight tracking-[-.04em]">Why Shop with<br/><span className="text-[#079a31]">UK Store?</span></h2></div></div>
             <div className="grid sm:grid-cols-2 xl:grid-cols-4">
               {[
                 { Icon: MapPin, title: "Only for Surat", copy: "We focus only on Surat for faster, more reliable delivery." },
