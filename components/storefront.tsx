@@ -54,7 +54,7 @@ export default function Storefront({ user, categories }: { user?: { name: string
             <h1 className="mt-6 text-4xl font-extrabold leading-[1.18] tracking-[-.03em] text-[#151815] sm:text-5xl lg:text-[52px]">
               Everything Surat Needs,
               <br />
-              <span className="text-[#079a31]">Delivered in 2 Hrs or Less</span>!
+              <span className="text-[#079a31]">Delivered in 2 Hrs or Less!</span>
             </h1>
             <p className="mt-5 max-w-md text-base leading-7 text-[#3f4842] sm:text-lg">
               From groceries to gadgets, we deliver everything across Surat in 2 hours or less.
