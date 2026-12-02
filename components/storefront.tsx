@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Clock3, Headphones, MapPin, PackageCheck, RotateCcw, ShieldCheck, Store, Tag, Truck } from "lucide-react";
+import { ArrowRight, Clock3, MapPin, PackageCheck, Store, Tag } from "lucide-react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { SiteFooter } from "@/components/site-footer";
@@ -8,14 +8,14 @@ import { SiteHeader } from "@/components/site-header";
 import type { Category } from "@/lib/contracts";
 
 const categoryFallback = [
-  { name: "Grocery", slug: "grocery", icon: "/icons/grocery.svg" },
-  { name: "Electronics", slug: "electronics", icon: "/icons/electronics.svg" },
-  { name: "Fashion", slug: "fashion", icon: "/icons/fashion.svg" },
-  { name: "Home & Kitchen", slug: "home-kitchen", icon: "/icons/home-kitchen.svg" },
-  { name: "Beauty", slug: "beauty", icon: "/icons/beauty.svg" },
-  { name: "Baby Care", slug: "baby-care", icon: "/icons/baby-care.svg" },
-  { name: "Sports", slug: "sports", icon: "/icons/sports.svg" },
-  { name: "Stationery", slug: "stationery", icon: "/icons/stationery.svg" },
+  { name: "Grocery", slug: "grocery", icon: "/icons/category/grocery.png" },
+  { name: "Electronics", slug: "electronics", icon: "/icons/category/electronics.png" },
+  { name: "Fashion", slug: "fashion", icon: "/icons/category/fashion.png" },
+  { name: "Home & Kitchen", slug: "home-kitchen", icon: "/icons/category/home_kitchen.png" },
+  { name: "Beauty", slug: "beauty", icon: "/icons/category/beauty.png" },
+  { name: "Baby Care", slug: "baby-care", icon: "/icons/category/baby_care.png" },
+  { name: "Sports", slug: "sports", icon: "/icons/category/sports.png" },
+  { name: "Stationery", slug: "stationery", icon: "/icons/category/stationary.png" },
 ];
 
 function resolveIcon(icon: string | undefined, index: number): string {
@@ -26,7 +26,7 @@ function resolveIcon(icon: string | undefined, index: number): string {
 const heroFade = "linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 18%, #000 42%)";
 
 export default function Storefront({ user, categories }: { user?: { name: string; role: string } | null; categories: Category[] }) {
-  const visibleCategories = (categories.length ? categories : categoryFallback).slice(0, 8);
+  const visibleCategories = categoryFallback.slice(0, 8);
   return (
     <main className="min-h-screen bg-white">
       <SiteHeader user={user} />
@@ -41,12 +41,12 @@ export default function Storefront({ user, categories }: { user?: { name: string
             maskImage: heroFade,
           }}
         />
-        <div className="container-shell relative z-10 flex min-h-[400px] items-center">
+        <div className="container-shell relative z-10 flex min-h-100 items-center">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="max-w-[560px] py-12"
+            className="max-w-140 py-12"
           >
             <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#eef6d8] px-3 py-1.5 text-xs font-bold uppercase text-[#1f6f2c]">
               <MapPin size={13} /> Only in Surat
@@ -81,21 +81,21 @@ export default function Storefront({ user, categories }: { user?: { name: string
       <section className="container-shell relative z-20 -mt-12">
         <div className="grid overflow-hidden rounded-2xl border border-[#e8ede7] bg-white shadow-[0_12px_36px_rgba(32,69,39,.10)] sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { Icon: Truck, title: "2 Hrs or Less Delivery", copy: "Lightning fast delivery across Surat" },
-            { Icon: ShieldCheck, title: "Trusted & Safe", copy: "100% original products at best prices" },
-            { Icon: RotateCcw, title: "Easy Returns", copy: "Hassle-free returns within 7 days" },
-            { Icon: Headphones, title: "Local Support", copy: "Surat based support team" },
-          ].map(({ Icon, title, copy }, index) => (
+            { icon: "/icons/delivery.png", title: "2 Hrs or Less Delivery", copy: "Lightning fast delivery across Surat" },
+            { icon: "/icons/trust_safe.png", title: "Trusted & Safe", copy: "100% original products at best prices" },
+            { icon: "/icons/return.png", title: "Easy Returns", copy: "Hassle-free returns within 7 days" },
+            { icon: "/icons/headphone.png", title: "Local Support", copy: "Surat based support team" },
+          ].map(({ icon, title, copy }, index) => (
             <div
               key={title}
               className={`flex items-center gap-4 px-6 py-5 ${index ? "border-t border-[#e8ede7] sm:border-t-0 lg:border-l" : ""}`}
             >
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#edf8ec] text-[#079a31]">
-                <Icon size={26} strokeWidth={1.8} />
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#edf8ec]">
+                <img src={icon} alt={title} className="size-6" />
               </span>
               <div>
                 <strong className="block text-[15px] font-bold text-[#151815]">{title}</strong>
-                <span className="mt-1 block max-w-[170px] text-[13px] leading-5 text-[#59625b]">{copy}</span>
+                <span className="mt-1 block max-w-42.5 text-[13px] leading-5 text-[#59625b]">{copy}</span>
               </div>
             </div>
           ))}
@@ -114,12 +114,12 @@ export default function Storefront({ user, categories }: { user?: { name: string
           {visibleCategories.map((category, index) => {
             const entry = category as Category & { icon?: string };
             return (
-              <motion.div key={entry.slug} whileHover={{ y: -4 }} className="min-w-[140px]">
+              <motion.div key={entry.slug} whileHover={{ y: -4 }} className="min-w-35">
                 <Link
                   href={`/shop?category=${encodeURIComponent(entry.slug)}`}
                   className="flex h-full flex-col items-center justify-between rounded-xl bg-[#f3f4f3] px-3 pb-3 pt-4 text-center shadow-[0_2px_8px_rgba(0,0,0,.04)] transition hover:bg-white hover:shadow-[0_8px_20px_rgba(29,66,35,.10)]"
                 >
-                  <img src={resolveIcon(entry.icon, index)} alt={entry.name} className="size-[92px] object-contain" />
+                  <img src={resolveIcon(entry.icon, index)} alt={entry.name} className="size-23 object-contain" />
                   <strong className="mt-3 block text-[13px] font-semibold text-[#151815]">{entry.name}</strong>
                 </Link>
               </motion.div>
