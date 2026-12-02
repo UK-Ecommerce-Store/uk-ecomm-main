@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, LocateFixed, MapPin, Plus, ShieldCheck } from "lucide-react";
+import { Check, LoaderCircle, LocateFixed, MapPin, Plus, ShieldCheck, CreditCard } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { MapClient } from "@/components/maps/map-client";
@@ -17,6 +17,8 @@ type AddressDraft = {
 };
 
 const emptyAddress: AddressDraft = { addressLine1: "", addressLine2: "", postalCode: "" };
+
+type PaymentMethod = "COD" | "ONLINE";
 
 export function CheckoutForm({ user, addresses = [] }: {
   user?: { name: string; email: string; phone: string | null } | null;
@@ -37,6 +39,7 @@ export function CheckoutForm({ user, addresses = [] }: {
   const [addressLabel, setAddressLabel] = useState("Home");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
 
   useEffect(() => {
     try { setCart(JSON.parse(localStorage.getItem(CART_KEY) ?? "[]")); } catch { setCart([]); }
@@ -46,6 +49,7 @@ export function CheckoutForm({ user, addresses = [] }: {
   const selected = useMemo(() => cart.map((item) => ({ item, product: products.find((product) => product.id === item.productId) })).filter((entry) => entry.product), [cart, products]);
   const subtotal = selected.reduce((sum, entry) => sum + entry.product!.price * entry.item.quantity, 0);
   const delivery = subtotal >= 499 ? 0 : 30;
+  const totalPaise = Math.round((subtotal + delivery) * 100);
   const selectedSavedAddress = addresses.find((item) => item.id === selectedAddressId) ?? null;
 
   function chooseAddress(id: string) {
@@ -82,28 +86,134 @@ export function CheckoutForm({ user, addresses = [] }: {
     }, (geolocationError) => setError(geolocationError.message), { enableHighAccuracy: true, timeout: 15000 });
   }
 
+  async function createRazorpayOrder(receipt: string) {
+    const response = await fetch("/api/razorpay/create-order", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ amount: totalPaise, currency: "INR", receipt }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Failed to create Razorpay order");
+    return result;
+  }
+
+  async function verifyPayment(paymentData: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+    const response = await fetch("/api/razorpay/verify-payment", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(paymentData),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Payment verification failed");
+    return result;
+  }
+
+  async function placeOrder(payload: {
+    customerName: unknown; customerEmail: unknown; customerPhone: unknown;
+    addressId: string | null; addressLabel: string | null; saveAddress: boolean;
+    addressLine1: string; addressLine2: string; city: string; state: string;
+    postalCode: string; paymentMethod: string; paymentStatus: string | undefined;
+    notes: unknown; destinationLat: number | null; destinationLng: number | null;
+    items: CartItem[];
+  }) {
+    const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Could not place order");
+    return result;
+  }
+
+  async function openRazorpayCheckout(orderId: string) {
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    if (!keyId) throw new Error("Razorpay key not configured");
+
+    // Load Razorpay script if not already loaded
+    if (!window.Razorpay) {
+      await new Promise<void>((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Failed to load Razorpay script"));
+        document.body.appendChild(script);
+      });
+    }
+
+    return new Promise<{ razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }>((resolve, reject) => {
+      const options = {
+        key: keyId,
+        amount: totalPaise,
+        currency: "INR",
+        name: "UK Store",
+        description: "Order payment",
+        order_id: orderId,
+        handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          resolve({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          });
+        },
+        modal: {
+          ondismiss: () => {
+            reject(new Error("Payment cancelled by user"));
+          },
+        },
+        theme: {
+          color: "#079a31",
+        },
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", (response: { error?: { description?: string } }) => {
+        reject(new Error(response.error?.description ?? "Payment failed"));
+      });
+      rzp.open();
+    });
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cart.length) { setError("Your basket is empty."); return; }
     if (saveAddress && !addressLabel.trim()) { setError("Give the new saved address a name such as Home or Office."); return; }
     setLoading(true);
     setError("");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      customerName: form.get("customerName"), customerEmail: form.get("customerEmail"), customerPhone: form.get("customerPhone"),
-      addressId: selectedSavedAddress?.id ?? null,
-      addressLabel: selectedSavedAddress?.label ?? (saveAddress ? addressLabel.trim() : null),
-      saveAddress: Boolean(user && selectedAddressId === "manual" && saveAddress),
-      addressLine1: address.addressLine1, addressLine2: address.addressLine2, city: "Surat", state: "Gujarat",
-      postalCode: address.postalCode, paymentMethod: "COD", notes: form.get("notes"),
-      destinationLat: coords?.[0] ?? null, destinationLng: coords?.[1] ?? null, items: cart,
-    };
-    const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-    const result = await response.json();
-    setLoading(false);
-    if (!response.ok) { setError(result.error ?? "Could not place order"); return; }
-    localStorage.removeItem(CART_KEY);
-    router.push(`/track/${result.data.trackingCode}`);
+    try {
+      const form = new FormData(event.currentTarget);
+      const receipt = `order_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+      const payload = {
+        customerName: form.get("customerName"), customerEmail: form.get("customerEmail"), customerPhone: form.get("customerPhone"),
+        addressId: selectedSavedAddress?.id ?? null,
+        addressLabel: selectedSavedAddress?.label ?? (saveAddress ? addressLabel.trim() : null),
+        saveAddress: Boolean(user && selectedAddressId === "manual" && saveAddress),
+        addressLine1: address.addressLine1, addressLine2: address.addressLine2, city: "Surat", state: "Gujarat",
+        postalCode: address.postalCode, paymentMethod, notes: form.get("notes"),
+        destinationLat: coords?.[0] ?? null, destinationLng: coords?.[1] ?? null, items: cart,
+      };
+
+      if (paymentMethod === "ONLINE") {
+        // Create Razorpay order
+        const order = await createRazorpayOrder(receipt);
+
+        // Open Razorpay checkout
+        const paymentResponse = await openRazorpayCheckout(order.order_id);
+
+        // Verify payment signature
+        await verifyPayment(paymentResponse);
+
+        // Place order with payment status PAID
+        const result = await placeOrder({ ...payload, paymentMethod: "ONLINE", paymentStatus: "PAID" });
+        localStorage.removeItem(CART_KEY);
+        router.push(`/track/${result.data.trackingCode}`);
+      } else {
+        // COD - place order directly
+        const result = await placeOrder({ ...payload, paymentMethod: "COD", paymentStatus: "PENDING" });
+        localStorage.removeItem(CART_KEY);
+        router.push(`/track/${result.data.trackingCode}`);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Payment failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -125,7 +235,48 @@ export function CheckoutForm({ user, addresses = [] }: {
           <label className="text-xs font-semibold">City<input value="Surat" readOnly name="city" className="input-ui mt-2" /></label>
           <label className="text-xs font-semibold">State<input value="Gujarat" readOnly name="state" className="input-ui mt-2" /></label>
           <label className="text-xs font-semibold">Surat postal code<input name="postalCode" required inputMode="numeric" pattern="(394|395)[0-9]{3}" placeholder="395007" value={address.postalCode} onChange={(event) => updateAddress("postalCode", event.target.value)} className="input-ui mt-2" /></label>
-          <label className="text-xs font-semibold">Payment<input value="Cash on delivery" readOnly className="input-ui mt-2" /></label>
+
+          {/* Payment Method Selector */}
+          <label className="text-xs font-semibold">Payment Method</label>
+          <div className="sm:col-span-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("COD")}
+                className={`relative rounded-2xl border p-4 text-left transition flex items-center gap-3 ${
+                  paymentMethod === "COD"
+                    ? "border-[#079a31] bg-[#f3faf2]"
+                    : "border-[#e2e9e1] bg-white hover:border-[#bfd0c1]"
+                }`}
+              >
+                <span className={`grid size-6 place-items-center rounded-lg ${paymentMethod === "COD" ? "bg-[#079a31] text-white" : "bg-white text-[#85847d] border border-[#e2e9e1]"}`}>
+                  {paymentMethod === "COD" ? <Check size={13} /> : null}
+                </span>
+                <div>
+                  <strong className="text-sm">Cash on Delivery</strong>
+                  <p className="mt-1 text-xs text-[#74736c]">Pay when your order arrives</p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("ONLINE")}
+                className={`relative rounded-2xl border p-4 text-left transition flex items-center gap-3 ${
+                  paymentMethod === "ONLINE"
+                    ? "border-[#079a31] bg-[#f3faf2]"
+                    : "border-[#e2e9e1] bg-white hover:border-[#bfd0c1]"
+                }`}
+              >
+                <span className={`grid size-6 place-items-center rounded-lg ${paymentMethod === "ONLINE" ? "bg-[#079a31] text-white" : "bg-white text-[#85847d] border border-[#e2e9e1]"}`}>
+                  {paymentMethod === "ONLINE" ? <Check size={13} /> : <CreditCard size={15} />}
+                </span>
+                <div>
+                  <strong className="text-sm">Online Payment (Razorpay)</strong>
+                  <p className="mt-1 text-xs text-[#74736c]">Pay securely with card, UPI, net banking</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
           <label className="text-xs font-semibold sm:col-span-2">Delivery note<textarea name="notes" rows={3} className="input-ui mt-2 resize-none" /></label>
         </div>
 
@@ -140,8 +291,28 @@ export function CheckoutForm({ user, addresses = [] }: {
         <div className="mt-5 space-y-3">{selected.map(({ item, product }) => <div key={item.productId} className="flex items-center gap-3 rounded-2xl bg-white/7 p-3"><ProductMedia imageUrl={product!.imageUrl} name={product!.name} className="size-12 shrink-0 rounded-xl" /><div className="min-w-0 flex-1"><strong className="block truncate text-sm font-semibold">{product!.name}</strong><span className="text-xs text-white/50">{item.quantity} × ₹{product!.price}</span></div><strong className="text-sm">₹{(item.quantity * product!.price).toFixed(2)}</strong></div>)}</div>
         <div className="mt-6 space-y-2 border-t border-white/10 pt-5 text-sm"><div className="flex justify-between text-white/60"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div><div className="flex justify-between text-white/60"><span>Delivery</span><span>{delivery ? `₹${delivery}` : "Free"}</span></div><div className="flex justify-between pt-2 text-xl font-semibold"><span>Total</span><span>₹{(subtotal + delivery).toFixed(2)}</span></div></div>
         {error ? <p className="mt-4 rounded-xl bg-red-400/15 px-4 py-3 text-sm font-semibold text-red-100">{error}</p> : null}
-        <button disabled={loading || !cart.length} className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-white py-4 text-sm font-extrabold text-[#078d30] disabled:opacity-45">{loading ? <LoaderCircle size={17} className="animate-spin" /> : <ShieldCheck size={17} />} Place order</button>
+        <button disabled={loading || !cart.length} className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-white py-4 text-sm font-extrabold text-[#078d30] disabled:opacity-45">{loading ? <LoaderCircle size={17} className="animate-spin" /> : <ShieldCheck size={17} />} {paymentMethod === "ONLINE" ? "Pay Securely" : "Place order"}</button>
       </aside>
     </form>
   );
+}
+
+// Extend Window interface for Razorpay
+declare global {
+  interface Window {
+    Razorpay: new (options: {
+      key: string;
+      amount: number;
+      currency: string;
+      name: string;
+      description: string;
+      order_id: string;
+      handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void;
+      modal?: { ondismiss?: () => void };
+      theme?: { color?: string };
+    }) => {
+      on(event: "payment.failed", handler: (response: { error?: { description?: string } }) => void): void;
+      open(): void;
+    };
+  }
 }

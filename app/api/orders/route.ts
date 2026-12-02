@@ -82,13 +82,14 @@ export async function POST(request: Request) {
       }
       const deliveryFee = subtotal >= 49900 ? 0 : 3000;
       const code = trackingCode();
+      const paymentStatus = input.paymentStatus ?? (input.paymentMethod === "ONLINE" ? "PAID" : "PENDING");
       const order = await client.query<{ id: string; tracking_code: string }>(
         `INSERT INTO orders(tracking_code,customer_user_id,customer_name,customer_email,customer_phone,address_label,address_line1,address_line2,city,state,postal_code,
           destination_lat,destination_lng,subtotal_paise,delivery_fee_paise,total_paise,payment_method,payment_status,status,notes)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'PLACED',$19)
          RETURNING id,tracking_code`,
         [code,customerUserId,customerName,customerEmail,customerPhone,shipping.label,shipping.line1,shipping.line2,shipping.city,shipping.state,shipping.postalCode,
-          shipping.lat,shipping.lng,subtotal,deliveryFee,subtotal+deliveryFee,input.paymentMethod,"PENDING",input.notes || null],
+          shipping.lat,shipping.lng,subtotal,deliveryFee,subtotal+deliveryFee,input.paymentMethod,paymentStatus,input.notes || null],
       );
       for (const item of items) {
         const product = byId.get(item.productId)!;

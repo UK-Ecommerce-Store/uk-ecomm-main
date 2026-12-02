@@ -79,7 +79,8 @@ export const orderCreateSchema = z.object({
   postalCode: z.string().trim().refine(isSuratPostalCode, "Enter a Surat postal code beginning with 394 or 395"),
   destinationLat: z.number().min(-90).max(90).nullable().optional(),
   destinationLng: z.number().min(-180).max(180).nullable().optional(),
-  paymentMethod: z.literal("COD"),
+  paymentMethod: z.enum(["COD", "ONLINE"]).default("COD"),
+  paymentStatus: z.enum(["PENDING", "PAID"]).optional(),
   notes: z.string().trim().max(1000).optional(),
   items: z.array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(100),
 }).superRefine((value, context) => {

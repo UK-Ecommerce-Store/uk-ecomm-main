@@ -29,6 +29,7 @@
     "motion": "12.42.2",
     "next": "16.2.11",
     "pg": "8.22.0",
+    "razorpay": "^2.9.8",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-leaflet": "5.0.0",
