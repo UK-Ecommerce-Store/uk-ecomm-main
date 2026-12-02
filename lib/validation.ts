@@ -21,7 +21,7 @@ export const customerRegistrationSchema = z.object({
 export const categorySchema = z.object({
   name: z.string().trim().min(2).max(80),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
-  icon: z.string().trim().max(16).default("📦"),
+  imageUrl: z.union([imageUrlSchema, z.null()]).optional(),
   description: z.string().trim().max(500).nullable().optional(),
   sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
   active: z.boolean().default(true),

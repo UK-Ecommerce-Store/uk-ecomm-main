@@ -29,6 +29,7 @@ import { SURAT_SERVICE_AREA } from "@/lib/service-area";
 type Tab =
   | "overview"
   | "products"
+  | "categories"
   | "inventory"
   | "orders"
   | "users"
@@ -198,6 +199,7 @@ type AuditEntry = {
 const tabs: Array<[Tab, string, LucideIcon]> = [
   ["overview", "Overview", LayoutDashboard],
   ["products", "Products", Boxes],
+  ["categories", "Categories", Boxes],
   ["inventory", "Inventory", History],
   ["orders", "Orders", ShoppingCart],
   ["users", "Users", Users],
@@ -251,6 +253,9 @@ export function AdminDashboard() {
   const [productModal, setProductModal] = useState(false);
   const [staffModal, setStaffModal] = useState(false);
   const [categoryModal, setCategoryModal] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [categoryImage, setCategoryImage] = useState<File | null>(null);
+  const [categoryImagePreview, setCategoryImagePreview] = useState<string | null>(null);
   const [productCategory, setProductCategory] = useState("all");
   const [orderStatus, setOrderStatus] = useState("all");
   const [selectedRider, setSelectedRider] = useState<string>("all");
@@ -399,6 +404,28 @@ export function AdminDashboard() {
     }
   }
 
+  async function deleteCategory(id: string) {
+    if (
+      !window.confirm(
+        "Delete this category? Products in this category will be uncategorized."
+      )
+    )
+      return;
+    try {
+      await jsonRequest(`/api/admin/categories/${id}`, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      setNotice("Category deleted.");
+      await load();
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not delete category",
+      );
+    }
+  }
+
   async function adjustInventory(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -486,26 +513,78 @@ export function AdminDashboard() {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    setNotice("");
     try {
-      await jsonRequest("/api/admin/categories", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: form.get("name"),
-          slug: form.get("slug"),
-          icon: form.get("icon") || "📦",
-          description: form.get("description") || null,
-          sortOrder: form.get("sortOrder") || 0,
-          active: true,
-        }),
-      });
+      const file = form.get("image") as File | null;
+      let imageUrl: string | null = null;
+      if (file && file.size > 0) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const uploadResp = await fetch("/api/admin/uploads", { method: "POST", body: formData });
+        if (!uploadResp.ok) throw new Error("Image upload failed");
+        const { data } = await uploadResp.json();
+        imageUrl = data.url;
+      }
+      const payload = {
+        name: form.get("name"),
+        slug: form.get("slug"),
+        imageUrl: imageUrl || null,
+        description: form.get("description") || null,
+        sortOrder: form.get("sortOrder") || 0,
+        active: true,
+      };
+      if (editingCategory) {
+        await jsonRequest(`/api/admin/categories/${editingCategory.id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        setNotice("Category updated.");
+      } else {
+        await jsonRequest("/api/admin/categories", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        setNotice("Category created.");
+      }
       formElement.reset();
+      setCategoryImage(null);
+      setCategoryImagePreview(null);
+      setEditingCategory(null);
       setCategoryModal(false);
-      setNotice("Category created.");
       await load();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not create category");
+      setNotice(error instanceof Error ? error.message : "Could not save category");
     }
+  }
+
+  function handleCategoryImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] || null;
+    setCategoryImage(file);
+    if (file) {
+      setCategoryImagePreview(URL.createObjectURL(file));
+    } else {
+      setCategoryImagePreview(null);
+    }
+  }
+
+  function openCategoryModal(category?: Category) {
+    setEditingCategory(category || null);
+    if (category?.imageUrl) {
+      setCategoryImagePreview(category.imageUrl);
+    } else {
+      setCategoryImage(null);
+      setCategoryImagePreview(null);
+    }
+    setCategoryModal(true);
+  }
+
+  function closeCategoryModal() {
+    setCategoryModal(false);
+    setEditingCategory(null);
+    setCategoryImage(null);
+    setCategoryImagePreview(null);
   }
 
   async function createStaff(event: React.FormEvent<HTMLFormElement>) {
@@ -666,29 +745,20 @@ export function AdminDashboard() {
               </p>
               <h2 className="mt-2 text-2xl font-semibold">Products</h2>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setCategoryModal(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
-              >
-                <Plus size={16} /> New category
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setProductModal(true);
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
-              >
-                <Plus size={16} /> Add product
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setProductModal(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
+            >
+              <Plus size={16} /> Add product
+            </button>
           </div>
           <div className="hide-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
             <button type="button" onClick={() => setProductCategory("all")} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === "all" ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>All products</button>
-            {categories.map((category) => <button type="button" key={category.id} onClick={() => setProductCategory(category.slug)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === category.slug ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{category.icon ? `${category.icon} ` : ""}{category.name}</button>)}
+            {categories.map((category) => <button type="button" key={category.id} onClick={() => setProductCategory(category.slug)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === category.slug ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{category.imageUrl ? <img src={category.imageUrl} alt={category.name} className="mr-1.5 inline h-4 w-4 object-contain" /> : null}{category.name}</button>)}
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filteredProducts.map((product) => (
@@ -750,6 +820,91 @@ export function AdminDashboard() {
                 </div>
               </article>
             ))}
+          </div>
+        </section>
+      ) : null}
+
+      {!loading && tab === "categories" ? (
+        <section className="panel p-4 md:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                Catalog
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold">Categories</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => openCategoryModal()}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
+            >
+              <Plus size={16} /> Add category
+            </button>
+          </div>
+          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {categories.map((category) => (
+              <article
+                key={category.id}
+                className="rounded-[20px] border border-black/6 bg-[#fbfaf7] p-3"
+              >
+                <div className="flex gap-3">
+                  <ProductMedia
+                    imageUrl={category.imageUrl}
+                    name={category.name}
+                    className="size-24 shrink-0 rounded-2xl"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="line-clamp-2 text-sm font-semibold">
+                          {category.name}
+                        </h3>
+                        <p className="mt-1 text-[10px] text-[#77766f]">
+                          {category.slug}
+                        </p>
+                        {category.description && (
+                          <p className="mt-1 line-clamp-2 text-[11px] text-[#99978f]">
+                            {category.description}
+                          </p>
+                        )}
+                      </div>
+                      <span className={`status-pill ${category.active ? "" : "opacity-50"}`}>
+                        {category.active ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-[#77766f]">
+                      Sort order: {category.sortOrder}
+                    </p>
+                    {category.imageUrl ? (
+                      <p className="mt-2 text-xs text-[#079a31]">Has image</p>
+                    ) : (
+                      <p className="mt-2 text-xs text-[#a33a32]">No image</p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openCategoryModal(category)}
+                    className="flex-1 rounded-full border border-black/8 bg-white py-2.5 text-xs font-semibold"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteCategory(category.id)}
+                    className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              </article>
+            ))}
+            {categories.length === 0 && (
+              <div className="col-span-full text-center py-12 text-[#77766f]">
+                No categories yet. Click "Add category" to create one.
+              </div>
+            )}
           </div>
         </section>
       ) : null}
@@ -1388,15 +1543,85 @@ export function AdminDashboard() {
       {categoryModal ? (
         <div className="modal-backdrop">
           <form onSubmit={createCategory} className="modal-card max-w-xl p-5 md:p-7">
-            <div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Catalog</p><h2 className="mt-2 text-2xl font-semibold">New category</h2></div><button type="button" onClick={() => setCategoryModal(false)} className="grid size-10 place-items-center rounded-full bg-white"><X size={18} /></button></div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Category name"><input name="name" required className="input-ui mt-2" placeholder="Beverages" /></Field>
-              <Field label="Slug"><input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" className="input-ui mt-2" placeholder="beverages" /></Field>
-              <Field label="Icon"><input name="icon" className="input-ui mt-2" defaultValue="📦" maxLength={16} /></Field>
-              <Field label="Sort order"><input name="sortOrder" type="number" min="0" defaultValue="0" className="input-ui mt-2" /></Field>
-              <label className="text-xs font-semibold sm:col-span-2">Description<textarea name="description" rows={3} className="input-ui mt-2 resize-none" /></label>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Catalog</p>
+                <h2 className="mt-2 text-2xl font-semibold">
+                  {editingCategory ? "Edit category" : "New category"}
+                </h2>
+              </div>
+              <button type="button" onClick={closeCategoryModal} className="grid size-10 place-items-center rounded-full bg-white">
+                <X size={18} />
+              </button>
             </div>
-            <button className="mt-6 w-full rounded-full bg-[#191a17] py-3.5 text-xs font-semibold text-white">Create category</button>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Field label="Category name">
+                <input name="name" required defaultValue={editingCategory?.name || ""} className="input-ui mt-2" placeholder="Beverages" />
+              </Field>
+              <Field label="Slug">
+                <input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" defaultValue={editingCategory?.slug || ""} className="input-ui mt-2" placeholder="beverages" />
+              </Field>
+              <Field label="Sort order">
+                <input name="sortOrder" type="number" min="0" defaultValue={editingCategory?.sortOrder ?? 0} className="input-ui mt-2" />
+              </Field>
+              <label className="text-xs font-semibold sm:col-span-2">
+                Description
+                <textarea name="description" rows={3} defaultValue={editingCategory?.description || ""} className="input-ui mt-2 resize-none" />
+              </label>
+              <label className="text-xs font-semibold sm:col-span-2">
+                Category image
+                <div className="relative mt-2">
+                  <input
+                    name="image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    onChange={handleCategoryImageChange}
+                    className="sr-only"
+                    id="category-image-upload"
+                  />
+                  <label htmlFor="category-image-upload" className="block w-full rounded-2xl border border-dashed border-black/15 bg-white p-4 text-xs cursor-pointer transition hover:border-black/30">
+                    {categoryImagePreview ? (
+                      <>
+                        <img src={categoryImagePreview} alt="Preview" className="mx-auto h-32 w-auto object-contain rounded-xl" />
+                        <p className="mt-2 text-center text-xs text-[#85847d]">Click to change image</p>
+                      </>
+                    ) : (
+                      <span className="flex flex-col items-center gap-1">
+                        <Upload size={24} className="text-[#85847d]" />
+                        <span>Upload Image</span>
+                      </span>
+                    )}
+                  </label>
+                </div>
+                <span className="mt-2 flex items-center gap-2 text-[11px] font-normal text-[#85847d]">
+                  <Upload size={13} /> JPG, PNG, WebP or AVIF, maximum 5 MB. Optional — stored in Supabase Storage.
+                </span>
+                {categoryImagePreview && !categoryImage && editingCategory?.imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategoryImagePreview(null);
+                      setEditingCategory({ ...editingCategory, imageUrl: null });
+                    }}
+                    className="mt-2 text-xs text-red-600 hover:underline"
+                  >
+                    Remove image
+                  </button>
+                )}
+              </label>
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeCategoryModal}
+                className="rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button className="rounded-full bg-[#191a17] px-6 py-3 text-xs font-semibold text-white">
+                {editingCategory ? "Save category" : "Create category"}
+              </button>
+            </div>
           </form>
         </div>
       ) : null}

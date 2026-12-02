@@ -20,39 +20,7 @@ import { useEffect, useState } from "react";
 import type { CartItem, Category, Product } from "@/lib/contracts";
 import { ProductMedia } from "./product-media";
 
-const categoryFallback = [
-  { name: "Grocery", slug: "grocery", icon: "/icons/category/grocery.png" },
-  {
-    name: "Electronics",
-    slug: "electronics",
-    icon: "/icons/category/electronics.png",
-  },
-  { name: "Fashion", slug: "fashion", icon: "/icons/category/fashion.png" },
-  {
-    name: "Home & Kitchen",
-    slug: "home-kitchen",
-    icon: "/icons/category/home_kitchen.png",
-  },
-  { name: "Beauty", slug: "beauty", icon: "/icons/category/beauty.png" },
-  {
-    name: "Baby Care",
-    slug: "baby-care",
-    icon: "/icons/category/baby_care.png",
-  },
-  { name: "Sports", slug: "sports", icon: "/icons/category/sports.png" },
-  {
-    name: "Stationery",
-    slug: "stationery",
-    icon: "/icons/category/stationary.png",
-  },
-];
-
 const CART_KEY = "uk_cart";
-
-function resolveIcon(icon: string | undefined, index: number): string {
-  if (icon && icon.startsWith("/icons/")) return icon;
-  return categoryFallback[index % categoryFallback.length].icon;
-}
 
 const heroFade =
   "linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 18%, #000 42%)";
@@ -66,7 +34,7 @@ export default function Storefront({
   categories: Category[];
   products?: Product[];
 }) {
-  const visibleCategories = categoryFallback.slice(0, 8);
+  const visibleCategories = categories.filter((c) => c.active).slice(0, 8);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartReady, setCartReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -228,30 +196,27 @@ export default function Storefront({
           </Link>
         </div>
         <div className="hide-scrollbar flex gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-4 md:overflow-visible xl:grid-cols-8">
-          {visibleCategories.map((category, index) => {
-            const entry = category as Category & { icon?: string };
-            return (
-              <motion.div
-                key={entry.slug}
-                whileHover={{ y: -4 }}
-                className="min-w-35"
+          {visibleCategories.map((category) => (
+            <motion.div
+              key={category.slug}
+              whileHover={{ y: -4 }}
+              className="min-w-35"
+            >
+              <Link
+                href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                className="flex h-full flex-col items-center justify-between rounded-xl bg-[#f3f4f3] px-3 pb-3 pt-4 text-center shadow-[0_2px_8px_rgba(0,0,0,.04)] transition hover:bg-white hover:shadow-[0_8px_20px_rgba(29,66,35,.10)]"
               >
-                <Link
-                  href={`/shop?category=${encodeURIComponent(entry.slug)}`}
-                  className="flex h-full flex-col items-center justify-between rounded-xl bg-[#f3f4f3] px-3 pb-3 pt-4 text-center shadow-[0_2px_8px_rgba(0,0,0,.04)] transition hover:bg-white hover:shadow-[0_8px_20px_rgba(29,66,35,.10)]"
-                >
-                  <img
-                    src={resolveIcon(entry.icon, index)}
-                    alt={entry.name}
-                    className="size-23 object-contain"
-                  />
-                  <strong className="mt-3 block text-[13px] font-semibold text-[#151815]">
-                    {entry.name}
-                  </strong>
-                </Link>
-              </motion.div>
-            );
-          })}
+                <ProductMedia
+                  imageUrl={category.imageUrl}
+                  name={category.name}
+                  className="size-23 object-contain"
+                />
+                <strong className="mt-3 block text-[13px] font-semibold text-[#151815]">
+                  {category.name}
+                </strong>
+              </Link>
+            </motion.div>
+          ))}
         </div>
       </section>
 

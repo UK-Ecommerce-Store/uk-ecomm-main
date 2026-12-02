@@ -2,8 +2,12 @@ export interface Category {
   id: string;
   name: string;
   slug: string;
-  icon: string;
+  imageUrl: string | null;
   description: string | null;
+  sortOrder: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Product {

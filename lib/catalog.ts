@@ -111,7 +111,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
 export async function listCategories(): Promise<Category[]> {
   const { data, error } = await supabase
     .from("categories")
-    .select("id, name, slug, icon, description")
+    .select("id, name, slug, image_url, description, active, sort_order, created_at, updated_at")
     .eq("active", true)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
@@ -120,5 +120,11 @@ export async function listCategories(): Promise<Category[]> {
     throw new Error(error.message);
   }
 
-  return data || [];
+  return (data || []).map(row => ({
+    ...row,
+    imageUrl: row.image_url,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
 }
