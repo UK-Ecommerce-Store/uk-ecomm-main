@@ -95,14 +95,14 @@ export function CheckoutHeader({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[99980] bg-black/35 backdrop-blur-[2px]"
+              className="fixed inset-0 z-99980 bg-black/35 backdrop-blur-[2px]"
             />
             <motion.aside
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed inset-x-0 bottom-0 z-[99990] flex max-h-[88vh] flex-col rounded-t-2xl bg-white p-5 shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-full md:max-w-md md:rounded-none"
+              className="fixed inset-x-0 bottom-0 z-99990 flex max-h-[88vh] flex-col rounded-t-2xl bg-white p-5 shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-full md:max-w-md md:rounded-none"
             >
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/15 md:hidden" />
               <div className="flex items-center justify-between border-b border-[#e8eee7] pb-4">

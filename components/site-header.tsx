@@ -49,7 +49,7 @@ export function SiteHeader({
 
   const mobileMenu = mounted ? createPortal(
     <AnimatePresence>
-      {menuOpen ? <div className="fixed inset-0 z-[100000] lg:hidden">
+      {menuOpen ? <div className="fixed inset-0 z-100000 lg:hidden">
         <motion.button aria-label="Close navigation" className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={() => setMenuOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
         <motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 330, damping: 32 }} className="absolute inset-y-0 left-0 flex w-[88%] max-w-sm flex-col bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-black/7 p-5"><Brand compact /><motion.button whileTap={{ scale: .92 }} type="button" onClick={() => setMenuOpen(false)} className="grid size-10 place-items-center rounded-xl border border-black/8"><X size={18} /></motion.button></div>
@@ -79,11 +79,11 @@ export function SiteHeader({
           </div>
         </div>
 
-        <div className="container-shell flex h-[72px] items-center gap-4 md:h-[84px]">
+        <div className="container-shell flex h-18 items-center gap-4 md:h-21">
           <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open navigation" className="grid size-10 shrink-0 place-items-center rounded-lg border border-black/8 lg:hidden"><Menu size={20}/></button>
           <div className="shrink-0"><Brand /></div>
-          <div className="hidden min-w-[130px] items-center gap-2 border-l border-black/8 pl-4 xl:flex"><MapPin size={19} className="text-[#0b9632]"/><div><span className="block text-[10px] text-[#747b74]">Delivering to</span><strong className="flex items-center gap-1 text-sm">Surat <ChevronDown size={13}/></strong></div></div>
-          <form onSubmit={submitSearch} className="ml-auto hidden h-12 flex-1 items-stretch overflow-hidden rounded-lg border border-[#dbe3db] bg-[#fbfdfb] md:flex md:max-w-[610px]">
+          <div className="hidden min-w-32.5 items-center gap-2 border-l border-black/8 pl-4 xl:flex"><MapPin size={19} className="text-[#0b9632]"/><div><span className="block text-[10px] text-[#747b74]">Delivering to</span><strong className="flex items-center gap-1 text-sm">Surat <ChevronDown size={13}/></strong></div></div>
+          <form onSubmit={submitSearch} className="ml-auto hidden h-12 flex-1 items-stretch overflow-hidden rounded-lg border border-[#dbe3db] bg-[#fbfdfb] md:flex md:max-w-152.5">
             <input value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-0 flex-1 bg-transparent px-4 text-sm outline-none" placeholder="Search for products..." aria-label="Search products"/>
             <button className="grid w-14 place-items-center bg-[#079a31] text-white" aria-label="Submit search"><Search size={21}/></button>
           </form>

@@ -31,7 +31,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className="relative bg-[#f5f8f4] p-4 md:p-7"><ProductMedia imageUrl={product.imageUrl} name={product.name} className="aspect-square rounded-xl border border-[#e4ebe3]"/>{discount > 0 ? <span className="absolute left-8 top-8 rounded-lg bg-[#e8f7d4] px-3 py-2 text-xs font-black text-[#247932]">{discount}% OFF</span> : null}</div>
           <div className="flex flex-col justify-center p-6 md:p-10 lg:p-12">
             <p className="text-xs font-extrabold uppercase tracking-[.13em] text-[#079a31]">{product.category} · {product.sku}</p>
-            <h1 className="mt-4 text-4xl font-black leading-[1.03] tracking-[-.05em] md:text-6xl">{product.name}</h1>
+            <h1 className="mt-4 text-4xl font-black leading-[1.03] tracking-tighter md:text-6xl">{product.name}</h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[#667067]">{product.description}</p>
             <div className="mt-7 flex flex-wrap items-end gap-3"><strong className="text-4xl font-black tracking-[-.035em]">₹{product.price}</strong><span className="pb-1 text-sm text-[#7d867e]">/ {product.unit}</span>{product.mrp ? <span className="pb-1 text-sm text-[#9ca39d] line-through">₹{product.mrp}</span> : null}</div>
             <div className="mt-3 inline-flex w-fit items-center gap-2 rounded-lg bg-[#eef8ed] px-3 py-2 text-xs font-extrabold text-[#26763a]"><Check size={15}/>{product.stock > 0 ? `${product.stock} units available` : "Currently unavailable"}</div>
