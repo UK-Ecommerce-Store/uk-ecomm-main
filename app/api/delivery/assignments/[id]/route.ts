@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRequestUser } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { apiError, assertSameOrigin, HttpError } from "@/lib/http";
+import { isInsideSurat } from "@/lib/service-area";
 
 const schema = z.object({
   status: z.enum(["PICKED_UP", "ON_THE_WAY", "DELIVERED", "FAILED"]),
@@ -41,6 +42,22 @@ export async function PATCH(
       const current = delivery.rows[0];
       if (!(allowed[current.status] ?? []).includes(input.status)) {
         throw new HttpError(409, `Cannot change ${current.status} to ${input.status}`);
+      }
+
+      // Verify rider is inside Surat before allowing DELIVERED status
+      if (input.status === "DELIVERED") {
+        const location = await client.query<{ last_lat: number | null; last_lng: number | null }>(
+          `SELECT last_lat, last_lng FROM deliveries WHERE id=$1`,
+          [id],
+        );
+        if (location.rowCount && location.rows[0].last_lat != null && location.rows[0].last_lng != null) {
+          const { last_lat, last_lng } = location.rows[0];
+          if (!isInsideSurat(last_lat, last_lng)) {
+            throw new HttpError(409, "Cannot mark delivered: rider must be inside Surat delivery area");
+          }
+        } else {
+          throw new HttpError(409, "Cannot mark delivered: rider location not available. Enable GPS and wait for location update.");
+        }
       }
 
       if (input.status === "DELIVERED" && current.payment_method === "COD" && current.payment_status !== "PAID") {

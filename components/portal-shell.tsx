@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { KeyRound, LogOut, Menu, Store, X } from "lucide-react";
+import { KeyRound, LogOut, Menu, Store, Truck, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -34,6 +34,7 @@ export function PortalShell({ type, user, title, subtitle, children }: {
       <div className="mt-auto space-y-2">
         <Link href="/security" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-white/65 transition-colors hover:bg-white/7 hover:text-white"><KeyRound size={17} /> Security & passkeys</Link>
         <Link href="/shop" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-white/65 transition-colors hover:bg-white/7 hover:text-white"><Store size={17} /> Open store</Link>
+        <Link href="/delivery" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-white/65 transition-colors hover:bg-white/7 hover:text-white"><Truck size={17} /> Delivery dashboard</Link>
         <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#7fe092] transition-colors hover:bg-white/7"><LogOut size={17} /> Sign out</button>
       </div>
     </div>

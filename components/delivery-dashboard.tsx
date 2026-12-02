@@ -13,11 +13,13 @@ import {
   RefreshCw,
   Route,
   Satellite,
+  ShieldAlert,
   Truck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapClient } from "@/components/maps/map-client";
 import type { MapPoint } from "@/components/maps/osm-map";
+import { isInsideSurat } from "@/lib/service-area";
 
 type DeliveryStatus = "ASSIGNED" | "PICKED_UP" | "ON_THE_WAY" | "DELIVERED" | "FAILED";
 type QueueTab = "QUEUE" | DeliveryStatus | "ALL";
@@ -222,6 +224,15 @@ export function DeliveryDashboard() {
     }
     void updateStatus(action.status);
   }
+
+  // Check if rider is inside Surat delivery area
+  const riderInSurat = useMemo(() => {
+    if (!active) return false;
+    const lat = currentPosition?.[0] ?? active.lastLat;
+    const lng = currentPosition?.[1] ?? active.lastLng;
+    if (lat == null || lng == null) return false;
+    return isInsideSurat(Number(lat), Number(lng));
+  }, [active, currentPosition]);
 
   async function confirmCodCollection(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
