@@ -36,10 +36,17 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const user = await requireRequestUser(request, ["ADMIN"]);
     const { id } = await params;
     const result = await withTransaction(async (client) => {
-      const updated = await client.query("UPDATE products SET status='ARCHIVED' WHERE id=$1 RETURNING id", [id]);
-      if (!updated.rowCount) throw new HttpError(404, "Product not found");
-      await client.query(`INSERT INTO audit_logs(actor_id,action,entity_type,entity_id) VALUES ($1,'ARCHIVE','PRODUCT',$2)`, [user.id,id]);
-      return updated.rows[0];
+      const product = await client.query("SELECT id, sku, name FROM products WHERE id=$1", [id]);
+      if (!product.rowCount) throw new HttpError(404, "Product not found");
+
+      // First delete inventory movements (ON DELETE RESTRICT prevents product deletion otherwise)
+      await client.query("DELETE FROM inventory_movements WHERE product_id=$1", [id]);
+
+      // Then delete the product (order_items.product_id is ON DELETE SET NULL)
+      await client.query("DELETE FROM products WHERE id=$1", [id]);
+
+      await client.query(`INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,metadata) VALUES ($1,'DELETE','PRODUCT',$2,$3)`, [user.id,id,JSON.stringify({ sku: product.rows[0].sku, name: product.rows[0].name })]);
+      return { id };
     });
     return NextResponse.json({ data: result });
   } catch (error) { return apiError(error); }

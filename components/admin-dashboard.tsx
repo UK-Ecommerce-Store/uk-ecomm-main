@@ -382,10 +382,10 @@ export function AdminDashboard() {
     }
   }
 
-  async function archiveProduct(id: string) {
+  async function deleteProduct(id: string) {
     if (
       !window.confirm(
-        "Archive this product? It will disappear from the storefront.",
+        "Delete this product? This action cannot be undone.",
       )
     )
       return;
@@ -395,11 +395,11 @@ export function AdminDashboard() {
         headers: { "content-type": "application/json" },
         body: "{}",
       });
-      setNotice("Product archived.");
+      setNotice("Product deleted.");
       await load();
     } catch (error) {
       setNotice(
-        error instanceof Error ? error.message : "Could not archive product",
+        error instanceof Error ? error.message : "Could not delete product",
       );
     }
   }
@@ -805,17 +805,10 @@ export function AdminDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void archiveProduct(product.id)}
+                    onClick={() => void deleteProduct(product.id)}
                     className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
                   >
-                    Archive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void archiveProduct(product.id)}
-                    className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
-                  >
-                    <Trash2 />
+                    <Trash2 size={20} />
                   </button>
                 </div>
               </article>
