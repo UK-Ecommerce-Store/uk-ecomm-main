@@ -91,9 +91,9 @@ export const orderCreateSchema = z.object({
 export const staffSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.email().max(254).transform((value) => value.toLowerCase()),
-  password: z.string().min(12).max(72),
+  password: z.string().min(8).max(16),
   role: z.enum(["ADMIN", "DELIVERY"]),
-  phone: z.string().trim().max(20).nullable().optional(),
+  phone: z.string().trim().regex(/^\+?\d{8,15}$/, "Enter a valid phone number").max(20).nullable().optional(),
   active: z.boolean().default(true),
 });
 

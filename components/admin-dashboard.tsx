@@ -2,6 +2,8 @@
 
 import {
   Boxes,
+  Eye,
+  EyeOff,
   History,
   LayoutDashboard,
   LoaderCircle,
@@ -256,6 +258,7 @@ export function AdminDashboard() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [categoryImage, setCategoryImage] = useState<File | null>(null);
   const [categoryImagePreview, setCategoryImagePreview] = useState<string | null>(null);
+const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [productCategory, setProductCategory] = useState("all");
   const [orderStatus, setOrderStatus] = useState("all");
   const [selectedRider, setSelectedRider] = useState<string>("all");
@@ -630,6 +633,27 @@ export function AdminDashboard() {
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : "Could not update account",
+      );
+    }
+  }
+
+  async function deleteStaff(user: Staff) {
+    if (
+      !window.confirm(
+        `Delete ${user.name}? This action cannot be undone.`,
+      )
+    )
+      return;
+    try {
+      await jsonRequest(`/api/admin/users/${user.id}`, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+      });
+      setNotice("Staff account deleted.");
+      await load();
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not delete account",
       );
     }
   }
@@ -1290,6 +1314,15 @@ export function AdminDashboard() {
                       >
                         {user.active ? "Deactivate" : "Activate"}
                       </button>
+                      {user.role !== "ADMIN" && (
+                        <button
+                          type="button"
+                          onClick={() => void deleteStaff(user)}
+                          className="rounded-full border border-black/8 px-3 py-2 text-xs font-semibold text-[#a33a32]"
+                        >
+                          <Trash2 size={20} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -1648,7 +1681,7 @@ export function AdminDashboard() {
                 />
               </Field>
               <Field label="Phone">
-                <input name="phone" className="input-ui mt-2" />
+                <input name="phone" type="tel" pattern="^\+?\d{8,15}$" className="input-ui mt-2" />
               </Field>
               <Field label="Role">
                 <select name="role" className="input-ui mt-2">
@@ -1656,17 +1689,25 @@ export function AdminDashboard() {
                   <option value="ADMIN">Administrator</option>
                 </select>
               </Field>
-              <label className="text-xs font-semibold sm:col-span-2">
-                Temporary password
-                <input
-                  name="password"
-                  type="password"
-                  minLength={12}
-                  maxLength={72}
-                  required
-                  className="input-ui mt-2"
-                />
-              </label>
+              <Field label="Temporary password">
+                <div className="flex items-center gap-2">
+                  <input
+                    name="password"
+                    type={showStaffPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={16}
+                    required
+                    className="input-ui mt-2"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword(!showStaffPassword)}
+                    className="text-xs text-[#85847d] hover:text-[#55544f]"
+                  >
+                    <EyeOff size={16} />
+                  </button>
+                </div>
+              </Field>
             </div>
             <button className="mt-6 w-full rounded-full bg-[#191a17] py-3.5 text-xs font-semibold text-white">
               Create account

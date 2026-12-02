@@ -25,3 +25,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ ok: true });
   } catch (error) { return apiError(error); }
 }
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    assertSameOrigin(request);
+    const actor = await requireRequestUser(request, ["ADMIN"]);
+    const { id } = await params;
+    if (id === actor.id) throw new HttpError(400, "You cannot delete your own account");
+    await withTransaction(async (client) => {
+      const result = await client.query(`DELETE FROM users WHERE id=$1 RETURNING id`, [id]);
+      if (!result.rowCount) throw new HttpError(404, "User not found");
+      await client.query(`DELETE FROM sessions WHERE user_id=$1`, [id]);
+      await client.query(`INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,metadata) VALUES ($1,'DELETE','USER',$2,$3)`, [actor.id,id,JSON.stringify({})]);
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) { return apiError(error); }
+}
