@@ -46,12 +46,12 @@ export function PortalShell({ type, user, title, subtitle, children }: {
       <section className="min-w-0">
         <header className="sticky top-0 z-30 flex h-[72px] items-center gap-4 border-b border-black/6 bg-white/92 px-4 backdrop-blur-xl md:px-8">
           <motion.button whileTap={{ scale: .9 }} type="button" onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-xl border border-black/7 bg-white lg:hidden"><Menu size={19} /></motion.button>
-          <div><h1 className="text-lg font-semibold tracking-[-.03em]">{title}</h1><p className="hidden text-xs text-[#85847d] sm:block">{subtitle}</p></div>
-          <div className="ml-auto flex items-center gap-3"><div className="hidden text-right sm:block"><p className="text-xs font-semibold">{user.name}</p><p className="mt-0.5 text-[10px] uppercase tracking-[.12em] text-[#99978f]">{user.role}</p></div><ProfileAvatar name={user.name} /></div>
+          <div className="min-w-0 flex-1"><h1 className="text-lg font-semibold tracking-[-.03em] truncate">{title}</h1><p className="hidden text-xs text-[#85847d] sm:block truncate">{subtitle}</p></div>
+          <div className="ml-auto flex items-center gap-3"><div className="hidden text-right sm:block"><p className="text-xs font-semibold truncate">{user.name}</p><p className="mt-0.5 text-[10px] uppercase tracking-[.12em] text-[#99978f]">{user.role}</p></div><ProfileAvatar name={user.name} /></div>
         </header>
         <div className="p-4 md:p-8">{children}</div>
       </section>
-      <AnimatePresence>{open ? <><motion.button aria-label="Close menu" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] lg:hidden" /><motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 360, damping: 34 }} className="fixed inset-y-0 left-0 z-50 w-[285px] bg-[#111512] p-5 text-white lg:hidden"><button type="button" onClick={() => setOpen(false)} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/10"><X size={17} /></button>{sidebar}</motion.aside></> : null}</AnimatePresence>
+      <AnimatePresence>{open ? <><motion.button aria-label="Close menu" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] lg:hidden" /><motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 360, damping: 34 }} className="fixed inset-y-0 left-0 z-50 w-[285px] max-w-[85vw] bg-[#111512] p-5 text-white lg:hidden"><button type="button" onClick={() => setOpen(false)} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/10"><X size={17} /></button>{sidebar}</motion.aside></> : null}</AnimatePresence>
     </main>
   );
 }

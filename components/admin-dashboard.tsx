@@ -746,27 +746,53 @@ const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="hide-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {tabs.map(([id, label, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => setTab(id)}
-              className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold ${tab === id ? "bg-[#191a17] text-white" : "border border-black/7 bg-white text-[#66655f]"}`}
-            >
-              <Icon size={15} />
-              {label}
-            </button>
-          ))}
+        <div className="relative">
+          <div className="hide-scrollbar flex gap-2 overflow-x-auto pb-1 scroll-smooth" role="tablist" aria-label="Admin sections">
+            {tabs.map(([id, label, Icon]) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                key={id}
+                onClick={() => setTab(id)}
+                className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-colors ${tab === id ? "bg-[#191a17] text-white shadow-sm" : "border border-black/7 bg-white text-[#66655f] hover:bg-[#f6f5f0]"}`}
+              >
+                <Icon size={15} />
+                {label}
+              </button>
+            ))}
+          </div>
+          {/* Mobile scroll indicators */}
+          <div className="hidden xl:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-transparent via-white/0 to-white pointer-events-none" />
+          <div className="hidden xl:hidden absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-transparent via-white/0 to-white pointer-events-none" />
         </div>
+
+        {/* Mobile: Compact dropdown alternative for tabs */}
+        <div className="xl:hidden">
+          <label htmlFor="tab-select" className="sr-only">Select section</label>
+          <select
+            id="tab-select"
+            value={tab}
+            onChange={(e) => setTab(e.target.value as Tab)}
+            className="input-ui w-full text-xs appearance-none bg-white"
+          >
+            {tabs.map(([id, label]) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
+          </select>
+        </div>
+
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50 xl:whitespace-nowrap"
         >
           <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
-          {refreshing ? "Refreshing…" : "Refresh data"}
+          <span className="hidden sm:inline">{refreshing ? "Refreshing…" : "Refresh data"}</span>
+          <span className="sm:hidden" aria-label={refreshing ? "Refreshing" : "Refresh data"}>
+            {refreshing ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          </span>
         </button>
       </div>
 
