@@ -1,13 +1,18 @@
 "use client";
 
 import {
+  AlertCircle,
   Boxes,
+  CheckCircle,
   Eye,
   EyeOff,
   History,
   LayoutDashboard,
   LoaderCircle,
+  MapPin,
   MapPinned,
+  Navigation,
+  Package,
   PackagePlus,
   Plus,
   RefreshCw,
@@ -16,8 +21,10 @@ import {
   Trash2,
   Truck,
   Upload,
+  User,
   Users,
   X,
+  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -220,6 +227,23 @@ const moneyFromRupees = (value: number) =>
 const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-IN") : "—";
 
+const statusBadge = (status: string) => {
+  const variants: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
+    UNASSIGNED: { bg: "bg-[#fef3c7]", text: "text-[#92400e]", icon: <AlertCircle size={10} /> },
+    ASSIGNED: { bg: "bg-[#dbeafe]", text: "text-[#1e40af]", icon: <Truck size={10} /> },
+    PICKED_UP: { bg: "bg-[#e0e7ff]", text: "text-[#3730a3]", icon: <Package size={10} /> },
+    ON_THE_WAY: { bg: "bg-[#d1fae5]", text: "text-[#065f46]", icon: <Navigation size={10} /> },
+    DELIVERED: { bg: "bg-[#dcfce7]", text: "text-[#166534]", icon: <CheckCircle size={10} /> },
+    FAILED: { bg: "bg-[#fee2e2]", text: "text-[#991b1b]", icon: <XCircle size={10} /> },
+  };
+  const v = variants[status] ?? { bg: "bg-[#f3f4f6]", text: "text-[#374151]", icon: <AlertCircle size={10} /> };
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${v.bg} ${v.text}`}>
+      {v.icon} {status.replace("_", " ")}
+    </span>
+  );
+};
+
 async function jsonRequest(url: string, options?: RequestInit) {
   const response = await fetch(url, { cache: "no-store", ...options });
   const payload = await response
@@ -259,9 +283,10 @@ export function AdminDashboard() {
   const [categoryImage, setCategoryImage] = useState<File | null>(null);
   const [categoryImagePreview, setCategoryImagePreview] = useState<string | null>(null);
 const [showStaffPassword, setShowStaffPassword] = useState(false);
-  const [productCategory, setProductCategory] = useState("all");
-  const [orderStatus, setOrderStatus] = useState("all");
-  const [selectedRider, setSelectedRider] = useState<string>("all");
+const [productCategory, setProductCategory] = useState("all");
+const [orderStatus, setOrderStatus] = useState("all");
+const [selectedRider, setSelectedRider] = useState<string>("all");
+const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
 
   const loadFleet = useCallback(async () => {
     try {
@@ -1145,22 +1170,24 @@ const [showStaffPassword, setShowStaffPassword] = useState(false);
       ) : null}
 
       {!loading && tab === "riders" ? (
-        <div className="space-y-5">
-          <section className="panel overflow-hidden">
-            <div className="flex flex-col gap-4 border-b border-black/6 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                  Live fleet
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold">Track riders</h2>
-                <p className="mt-1 text-xs text-[#77766f]">
-                  Map positions refresh automatically every 10 seconds.
-                </p>
-              </div>
+        <div className="space-y-6">
+          <header className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                Live fleet
+              </p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+                Track riders
+              </h2>
+              <p className="mt-1 text-xs text-[#77766f]">
+                Map positions refresh automatically every 10 seconds.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
               <select
                 value={selectedRider}
                 onChange={(event) => setSelectedRider(event.target.value)}
-                className="input-ui max-w-xs"
+                className="input-ui max-w-[280px]"
               >
                 <option value="all">All active riders</option>
                 {drivers.map((driver) => (
@@ -1170,18 +1197,43 @@ const [showStaffPassword, setShowStaffPassword] = useState(false);
                 ))}
               </select>
             </div>
+          </header>
+
+          <section className="panel overflow-hidden relative">
             <MapClient
-              className="h-[430px] rounded-none"
+              className="h-[260px] sm:h-[440px] lg:h-[560px] rounded-none"
               points={fleetPoints}
             />
+            <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 flex flex-col gap-1.5 lg:flex-row">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-[#7fe092]" /> Online
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                {visibleFleet.length} active
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                {deliveries.filter((d) => d.status === "DELIVERED").length}
+                delivered today
+              </span>
+            </div>
           </section>
-          <div className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
+
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.25fr]">
             <section className="panel p-5">
-              <h3 className="text-lg font-semibold">Assign a rider</h3>
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                <Truck className="text-[#39a853]" size={20} />
+                Assign a rider
+              </h3>
               <form onSubmit={assignDelivery} className="mt-4 space-y-4">
-                <label className="text-xs font-semibold">
-                  Unassigned order
-                  <select required name="orderId" className="input-ui mt-2">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-[#77766f] block">
+                    Unassigned order
+                  </label>
+                  <select
+                    required
+                    name="orderId"
+                    className="input-ui w-full"
+                  >
                     <option value="">Choose order</option>
                     {unassigned.map((order) => (
                       <option key={order.id} value={order.id}>
@@ -1189,10 +1241,16 @@ const [showStaffPassword, setShowStaffPassword] = useState(false);
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="text-xs font-semibold">
-                  Active rider
-                  <select required name="driverId" className="input-ui mt-2">
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-[#77766f] block">
+                    Active rider
+                  </label>
+                  <select
+                    required
+                    name="driverId"
+                    className="input-ui w-full"
+                  >
                     <option value="">Choose rider</option>
                     {drivers
                       .filter((driver) => driver.active)
@@ -1202,60 +1260,139 @@ const [showStaffPassword, setShowStaffPassword] = useState(false);
                         </option>
                       ))}
                   </select>
-                </label>
-                <label className="text-xs font-semibold">
-                  ETA in minutes
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-[#77766f] block">
+                    ETA in minutes
+                  </label>
                   <input
                     name="etaMinutes"
                     type="number"
                     min="1"
                     max="1440"
                     defaultValue="30"
-                    className="input-ui mt-2"
+                    className="input-ui w-full"
                   />
-                </label>
-                <button className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#191a17] py-3.5 text-xs font-semibold text-white">
-                  <Truck size={16} /> Assign delivery
+                </div>
+                <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#191a17] py-3.5 text-sm font-semibold text-white hover:bg-[#111512] transition-colors">
+                  <Truck size={17} /> Assign delivery
                 </button>
               </form>
+              {unassigned.length === 0 && (
+                <div className="mt-6 p-4 rounded-xl border border-dashed border-black/12 bg-[#fbfaf7] text-center">
+                  <p className="text-xs font-semibold text-[#77766f]">No unassigned orders</p>
+                  <p className="mt-1 text-[11px] text-[#99978f]">
+                    All orders currently have a rider assigned.
+                  </p>
+                </div>
+              )}
             </section>
+
             <section className="panel p-5">
-              <h3 className="text-lg font-semibold">
+              <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
+                <Package className="text-[#39a853]" size={20} />
                 Active and recent deliveries
               </h3>
-              <div className="mt-4 space-y-2">
-                {deliveries.map((delivery) => (
-                  <div
-                    key={delivery.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-black/6 p-4 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <strong className="text-sm">
-                        {delivery.trackingCode}
-                      </strong>
-                      <p className="mt-1 text-xs text-[#77766f]">
-                        {delivery.driver ?? "Unassigned"} · {delivery.customer}
-                      </p>
-                      <p className="mt-1 text-[11px] text-[#99978f]">
-                        Last GPS: {dateTime(delivery.lastLocationAt)}
-                      </p>
-                    </div>
-                    <select
-                      value={delivery.status}
-                      onChange={(event) =>
-                        void updateDelivery(delivery, event.target.value)
-                      }
-                      className="input-ui max-w-[190px] text-xs"
+              <div className="mb-4 flex flex-wrap gap-2">
+                {(() => {
+                  const filterTabs: Array<{ id: string; label: string; active: string; idle: string }> = [
+                    { id: "all", label: "All", active: "bg-[#191a17] text-white", idle: "bg-[#f6f5f0] text-[#77766f] hover:bg-[#ecebe6]" },
+                    { id: "UNASSIGNED", label: "Unassigned", active: "bg-[#fef3c7] text-[#92400e] ring-1 ring-[#f59e0b]/40", idle: "bg-[#fef3c7]/50 text-[#92400e] hover:bg-[#fef3c7]" },
+                    { id: "ASSIGNED", label: "Assigned", active: "bg-[#dbeafe] text-[#1e40af] ring-1 ring-[#3b82f6]/40", idle: "bg-[#dbeafe]/50 text-[#1e40af] hover:bg-[#dbeafe]" },
+                    { id: "PICKED_UP", label: "Picked up", active: "bg-[#e0e7ff] text-[#3730a3] ring-1 ring-[#6366f1]/40", idle: "bg-[#e0e7ff]/50 text-[#3730a3] hover:bg-[#e0e7ff]" },
+                    { id: "ON_THE_WAY", label: "On the way", active: "bg-[#d1fae5] text-[#065f46] ring-1 ring-[#10b981]/40", idle: "bg-[#d1fae5]/50 text-[#065f46] hover:bg-[#d1fae5]" },
+                    { id: "DELIVERED", label: "Delivered", active: "bg-[#dcfce7] text-[#166534] ring-1 ring-[#22c55e]/40", idle: "bg-[#dcfce7]/50 text-[#166534] hover:bg-[#dcfce7]" },
+                    { id: "FAILED", label: "Failed", active: "bg-[#fee2e2] text-[#991b1b] ring-1 ring-[#ef4444]/40", idle: "bg-[#fee2e2]/50 text-[#991b1b] hover:bg-[#fee2e2]" },
+                  ];
+                  return filterTabs.map((status) => (
+                    <button
+                      key={status.id}
+                      type="button"
+                      onClick={() => setDeliveryStatusFilter(status.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        deliveryStatusFilter === status.id ? status.active : status.idle
+                      }`}
                     >
-                      <option>UNASSIGNED</option>
-                      <option>ASSIGNED</option>
-                      <option>PICKED_UP</option>
-                      <option>ON_THE_WAY</option>
-                      <option>DELIVERED</option>
-                      <option>FAILED</option>
-                    </select>
-                  </div>
-                ))}
+                      {status.label}
+                      <span className={`rounded-full px-1.5 text-[10px] ${
+                        deliveryStatusFilter === status.id ? "bg-black/10" : "bg-black/5"
+                      }`}>
+                        {status.id === "all"
+                          ? deliveries.length
+                          : deliveries.filter((d) => d.status === status.id).length}
+                      </span>
+                    </button>
+                  ));
+                })()}
+              </div>
+              <div className="mt-4 space-y-2">
+                {(() => {
+                  const filteredDeliveries =
+                    deliveryStatusFilter === "all"
+                      ? deliveries
+                      : deliveries.filter((d) => d.status === deliveryStatusFilter);
+                  if (filteredDeliveries.length === 0) {
+                    return (
+                      <div className="panel p-6 text-center text-sm text-[#77766f]">
+                        No deliveries in this category.
+                      </div>
+                    );
+                  }
+                  return (
+                    <>
+                      {filteredDeliveries.map((delivery) => (
+                    <div
+                      key={delivery.id}
+                      className="flex flex-col gap-3 rounded-xl border border-black/6 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <strong className="text-sm">
+                            {delivery.trackingCode}
+                          </strong>
+                          {statusBadge(delivery.status)}
+                        </div>
+                        <p className="mt-1 text-xs text-[#77766f]">
+                          {delivery.driver ? (
+                            <>
+                              <Navigation className="inline-block mr-1" size={11} />
+                              {delivery.driver}
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle className="inline-block mr-1" size={11} />
+                              Unassigned
+                            </>
+                          )}{" "}
+                          · <User className="inline-block mr-1" size={11} />
+                          {delivery.customer}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#99978f] flex items-center gap-1">
+                          <MapPin className="inline-block" size={11} />
+                          Last GPS: {dateTime(delivery.lastLocationAt)}
+                        </p>
+                      </div>
+                      <div className="mt-3 sm:mt-0">
+                        <select
+                          value={delivery.status}
+                          onChange={(event) =>
+                            void updateDelivery(delivery, event.target.value)
+                          }
+                          className="input-ui w-full sm:w-[170px] text-xs"
+                        >
+                          <option>UNASSIGNED</option>
+                          <option>ASSIGNED</option>
+                          <option>PICKED_UP</option>
+                          <option>ON_THE_WAY</option>
+                          <option>DELIVERED</option>
+                          <option>FAILED</option>
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              );
+            })()}
               </div>
             </section>
           </div>
