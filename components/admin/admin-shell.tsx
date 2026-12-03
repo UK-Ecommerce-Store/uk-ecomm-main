@@ -62,7 +62,7 @@ const quickLinks = [
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7fe092]";
-const rowCls = `group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-200 ${focusRing}`;
+const rowCls = `group relative isolate flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${focusRing}`;
 const idleCls = "text-white/60 hover:bg-white/[.05] hover:text-white";
 const fade = (compact: boolean) =>
   `min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${
@@ -244,7 +244,7 @@ export function AdminShell<T extends string>({
         {/* Navigation */}
         <nav
           aria-label="Admin sections"
-          className="hide-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-3 py-2"
+          className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs text-white/40">
@@ -299,34 +299,34 @@ export function AdminShell<T extends string>({
           </ul>
         </nav>
 
-        {/* Footer: refresh, sign out, account */}
+        {/* Footer: refresh + sign out share a row when expanded to save height */}
         <div className="shrink-0 space-y-1 border-t border-white/10 p-3">
-          {onRefresh ? (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            title={compact ? "Refresh data" : undefined}
-            className={`${rowCls} ${idleCls} disabled:opacity-60`}
-          >
-            <RefreshCw
-              size={18}
-              className={`shrink-0 ${refreshing ? "animate-spin" : ""}`}
-            />
-            <span className={fade(compact)}>
-              {refreshing ? "Refreshing…" : "Refresh data"}
-            </span>
-          </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={logout}
-            title={compact ? "Sign out" : undefined}
-            className={`${rowCls} text-[#7fe092] hover:bg-white/[.05]`}
-          >
-            <LogOut size={18} className="shrink-0" />
-            <span className={fade(compact)}>Sign out</span>
-          </button>
+          <div className={compact ? "space-y-1" : "flex gap-1"}>
+            {onRefresh ? (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                title="Refresh data"
+                className={`${rowCls} ${idleCls} min-w-0 flex-1 disabled:opacity-60`}
+              >
+                <RefreshCw
+                  size={18}
+                  className={`shrink-0 ${refreshing ? "animate-spin" : ""}`}
+                />
+                <span className={fade(compact)}>Refresh</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={logout}
+              title="Sign out"
+              className={`${rowCls} min-w-0 flex-1 text-[#7fe092] hover:bg-white/[.05]`}
+            >
+              <LogOut size={18} className="shrink-0" />
+              <span className={fade(compact)}>Sign out</span>
+            </button>
+          </div>
           <div
             className="flex items-center gap-3 rounded-xl bg-white/5 px-2 py-2"
             title={compact ? `${user.name} · ${user.email}` : undefined}
@@ -438,18 +438,18 @@ function NavButton<T extends string>({
           layoutId={pillId}
           aria-hidden="true"
           transition={{ type: "spring", stiffness: 420, damping: 36 }}
-          className="absolute inset-0 rounded-xl bg-white/[.08]"
+          className="absolute inset-0 -z-10 rounded-xl bg-white/[.08]"
         >
           <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#7fe092]" />
         </motion.span>
       ) : null}
       <Icon
         size={18}
-        className={`relative shrink-0 transition-[transform,color] duration-200 group-hover:scale-110 motion-reduce:transform-none ${
+        className={`shrink-0 transition-[transform,color] duration-200 group-hover:scale-110 motion-reduce:transform-none ${
           active ? "text-[#7fe092]" : ""
         }`}
       />
-      <span className={`relative ${fade(compact)}`}>{item.label}</span>
+      <span className={`${fade(compact)} capitalize`}>{item.label || item.id}</span>
       {badge > 0 ? (
         compact ? (
           <span className="absolute right-2 top-1.5 size-2 rounded-full bg-[#ef4444] ring-2 ring-[#111512]" />
@@ -458,7 +458,7 @@ function NavButton<T extends string>({
             key={badge}
             initial={{ scale: 0.6 }}
             animate={{ scale: 1 }}
-            className="relative ml-auto grid min-w-5 place-items-center rounded-full bg-[#ef4444] px-1.5 text-[10px] font-bold leading-5 text-white"
+            className="ml-auto grid min-w-5 place-items-center rounded-full bg-[#ef4444] px-1.5 text-[10px] font-bold leading-5 text-white"
           >
             {badge > 99 ? "99+" : badge}
           </motion.span>
