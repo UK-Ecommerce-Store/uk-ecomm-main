@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AdminPortal } from "@/components/admin/admin-portal";
 import { PasskeyManager, type AccountPasskey } from "@/components/passkey-manager";
 import { PortalShell } from "@/components/portal-shell";
 import { requirePageUser } from "@/lib/auth";
@@ -17,16 +18,29 @@ export default async function SecurityPage() {
     [user.id],
   );
 
+  const shellUser = { name: user.name, email: user.email, role: user.role };
+  const content = (
+    <div className="mx-auto max-w-3xl">
+      <PasskeyManager initialPasskeys={passkeys.rows} />
+    </div>
+  );
+
+  if (user.role === "ADMIN") {
+    return (
+      <AdminPortal user={shellUser} title="Security" currentPath="/security">
+        {content}
+      </AdminPortal>
+    );
+  }
+
   return (
     <PortalShell
-      type={user.role === "ADMIN" ? "admin" : "delivery"}
-      user={{ name: user.name, email: user.email, role: user.role }}
+      type="delivery"
+      user={shellUser}
       title="Security"
       subtitle="Manage passwordless sign-in for this staff account"
     >
-      <div className="mx-auto max-w-3xl">
-        <PasskeyManager initialPasskeys={passkeys.rows} />
-      </div>
+      {content}
     </PortalShell>
   );
 }

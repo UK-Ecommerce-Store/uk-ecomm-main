@@ -34,17 +34,11 @@ import type { MapPoint } from "@/components/maps/osm-map";
 import { ProductMedia } from "@/components/product-media";
 import type { Category, Product } from "@/lib/contracts";
 import { SURAT_SERVICE_AREA } from "@/lib/service-area";
+import { AdminShell, type AdminShellUser } from "@/components/admin/admin-shell";
+import { useSearchParams } from "next/navigation";
+import { isTab, tabGroups, tabMeta, type Tab } from "@/components/admin/admin-tabs";
 
-type Tab =
-  | "overview"
-  | "products"
-  | "categories"
-  | "inventory"
-  | "orders"
-  | "users"
-  | "riders"
-  | "staff"
-  | "audit";
+
 type Dashboard = {
   revenue: number;
   revenueChange: number;
@@ -253,8 +247,12 @@ async function jsonRequest(url: string, options?: RequestInit) {
   return payload;
 }
 
-export function AdminDashboard() {
-  const [tab, setTab] = useState<Tab>("overview");
+export function AdminDashboard({ user }: { user: AdminShellUser }) {
+  const searchParams = useSearchParams();
+const [tab, setTab] = useState<Tab>(() => {
+  const requested = searchParams.get("tab");
+  return isTab(requested) ? requested : "overview";
+});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -743,350 +741,766 @@ const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
     return points;
   }, [visibleFleet]);
 
+  const badges: Partial<Record<Tab, number>> = {
+  orders: orders.filter((o) => o.status === "PLACED").length,
+  inventory: inventorySummary.lowStockProducts,
+  riders: unassigned.length,
+};
+const navGroups = tabGroups.map((group) =>
+  group.map((id) => ({ id, ...tabMeta[id], badge: badges[id] })),
+);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="relative">
-          <div className="hide-scrollbar flex gap-2 overflow-x-auto pb-1 scroll-smooth" role="tablist" aria-label="Admin sections">
-            {tabs.map(([id, label, Icon]) => (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                key={id}
-                onClick={() => setTab(id)}
-                className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-colors ${tab === id ? "bg-[#191a17] text-white shadow-sm" : "border border-black/7 bg-white text-[#66655f] hover:bg-[#f6f5f0]"}`}
-              >
-                <Icon size={15} />
-                {label}
-              </button>
-            ))}
+    <AdminShell<Tab>
+  groups={navGroups}
+  active={tab}
+  onSelect={setTab}
+  onRefresh={() => void load(true)}
+  refreshing={refreshing}
+  user={user}
+>
+      <div key={tab} className="admin-tab-enter space-y-6">
+        {notice ? (
+          <div className="rounded-2xl border border-black/6 bg-white px-4 py-3 text-sm font-medium text-[#62615b]">
+            {notice}
           </div>
-          {/* Mobile scroll indicators */}
-          <div className="hidden xl:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-transparent via-white/0 to-white pointer-events-none" />
-          <div className="hidden xl:hidden absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-transparent via-white/0 to-white pointer-events-none" />
-        </div>
-
-        {/* Mobile: Compact dropdown alternative for tabs */}
-        <div className="xl:hidden">
-          <label htmlFor="tab-select" className="sr-only">Select section</label>
-          <select
-            id="tab-select"
-            value={tab}
-            onChange={(e) => setTab(e.target.value as Tab)}
-            className="input-ui w-full text-xs appearance-none bg-white"
-          >
-            {tabs.map(([id, label]) => (
-              <option key={id} value={id}>{label}</option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50 xl:whitespace-nowrap"
-        >
-          <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
-          <span className="hidden sm:inline">{refreshing ? "Refreshing…" : "Refresh data"}</span>
-          <span className="sm:hidden" aria-label={refreshing ? "Refreshing" : "Refresh data"}>
-            {refreshing ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-          </span>
-        </button>
-      </div>
-
-      {notice ? (
-        <div className="rounded-2xl border border-black/6 bg-white px-4 py-3 text-sm font-medium text-[#62615b]">
-          {notice}
-        </div>
-      ) : null}
-      {loading ? (
-        <div className="grid min-h-[420px] place-items-center">
-          <LoaderCircle className="animate-spin" />
-        </div>
-      ) : null}
-
-      {!loading && tab === "overview" && dashboard ? (
-        <AdminOverview stats={dashboard} />
-      ) : null}
-
-      {!loading && tab === "products" ? (
-        <section className="panel p-4 md:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                Catalog
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold">Products</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setProductModal(true);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
-            >
-              <Plus size={16} /> Add product
-            </button>
+        ) : null}
+        {loading ? (
+          <div className="grid min-h-[420px] place-items-center">
+            <LoaderCircle className="animate-spin" />
           </div>
-          <div className="hide-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
-            <button type="button" onClick={() => setProductCategory("all")} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === "all" ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>All products</button>
-            {categories.map((category) => <button type="button" key={category.id} onClick={() => setProductCategory(category.slug)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === category.slug ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{category.imageUrl ? <img src={category.imageUrl} alt={category.name} className="mr-1.5 inline h-4 w-4 object-contain" /> : null}{category.name}</button>)}
-          </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {filteredProducts.map((product) => (
-              <article
-                key={product.id}
-                className="rounded-[20px] border border-black/6 bg-[#fbfaf7] p-3"
-              >
-                <div className="flex gap-3">
-                  <ProductMedia
-                    imageUrl={product.imageUrl}
-                    name={product.name}
-                    className="size-24 shrink-0 rounded-2xl"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#99978f]">
-                          {product.category}
-                        </p>
-                        <h3 className="mt-1 line-clamp-2 text-sm font-semibold">
-                          {product.name}
-                        </h3>
-                      </div>
-                      <span className="status-pill">{product.status}</span>
-                    </div>
-                    <p className="mt-2 text-xs text-[#77766f]">
-                      {product.sku} · {product.stock} in stock
-                    </p>
-                    <strong className="mt-2 block text-sm">
-                      {moneyFromRupees(product.price)}
-                    </strong>
-                  </div>
-                </div>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing(product);
-                      setProductModal(true);
-                    }}
-                    className="flex-1 rounded-full border border-black/8 bg-white py-2.5 text-xs font-semibold"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteProduct(product.id)}
-                    className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
-                  >
-                    <Trash2 size={20} />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
+        ) : null}
 
-      {!loading && tab === "categories" ? (
-        <section className="panel p-4 md:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                Catalog
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold">Categories</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => openCategoryModal()}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
-            >
-              <Plus size={16} /> Add category
-            </button>
-          </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {categories.map((category) => (
-              <article
-                key={category.id}
-                className="rounded-[20px] border border-black/6 bg-[#fbfaf7] p-3"
-              >
-                <div className="flex gap-3">
-                  <ProductMedia
-                    imageUrl={category.imageUrl}
-                    name={category.name}
-                    className="size-24 shrink-0 rounded-2xl"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="line-clamp-2 text-sm font-semibold">
-                          {category.name}
-                        </h3>
-                        <p className="mt-1 text-[10px] text-[#77766f]">
-                          {category.slug}
-                        </p>
-                        {category.description && (
-                          <p className="mt-1 line-clamp-2 text-[11px] text-[#99978f]">
-                            {category.description}
-                          </p>
-                        )}
-                      </div>
-                      <span className={`status-pill ${category.active ? "" : "opacity-50"}`}>
-                        {category.active ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs text-[#77766f]">
-                      Sort order: {category.sortOrder}
-                    </p>
-                    {category.imageUrl ? (
-                      <p className="mt-2 text-xs text-[#079a31]">Has image</p>
-                    ) : (
-                      <p className="mt-2 text-xs text-[#a33a32]">No image</p>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openCategoryModal(category)}
-                    className="flex-1 rounded-full border border-black/8 bg-white py-2.5 text-xs font-semibold"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteCategory(category.id)}
-                    className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
-                  >
-                    <Trash2 />
-                  </button>
-                </div>
-              </article>
-            ))}
-            {categories.length === 0 && (
-              <div className="col-span-full text-center py-12 text-[#77766f]">
-                No categories yet. Click "Add category" to create one.
-              </div>
-            )}
-          </div>
-        </section>
-      ) : null}
+        {!loading && tab === "overview" && dashboard ? (
+          <AdminOverview stats={dashboard} />
+        ) : null}
 
-      {!loading && tab === "inventory" ? (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Metric
-              label="Units in stock"
-              value={inventorySummary.unitsInStock}
-            />
-            <Metric
-              label="Low-stock products"
-              value={inventorySummary.lowStockProducts}
-            />
-            <Metric
-              label="Inventory value"
-              value={moneyFromPaise(inventorySummary.stockValue)}
-            />
-          </div>
-          <section className="panel p-5">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-[#efeee8]">
-                <PackagePlus size={18} />
-              </span>
+        {!loading && tab === "products" ? (
+          <section className="panel p-4 md:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                  Stock entry
+                  Catalog
                 </p>
-                <h2 className="mt-1 text-xl font-semibold">
-                  Add or remove inventory
-                </h2>
+                <h2 className="mt-2 text-2xl font-semibold">Products</h2>
               </div>
-            </div>
-            <form
-              onSubmit={adjustInventory}
-              className="mt-5 grid gap-4 md:grid-cols-[1.2fr_.55fr_1.2fr_auto]"
-            >
-              <label className="text-xs font-semibold">
-                Product
-                <select required name="productId" className="input-ui mt-2">
-                  <option value="">Select product</option>
-                  {products
-                    .filter((product) => product.status !== "ARCHIVED")
-                    .map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name} ({product.stock})
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="text-xs font-semibold">
-                Quantity change
-                <input
-                  required
-                  name="quantityDelta"
-                  type="number"
-                  placeholder="25 or -5"
-                  className="input-ui mt-2"
-                />
-              </label>
-              <label className="text-xs font-semibold">
-                Reason
-                <input
-                  required
-                  name="reason"
-                  placeholder="New supplier stock"
-                  className="input-ui mt-2"
-                />
-              </label>
-              <button className="mt-auto inline-flex h-[43px] items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 text-xs font-semibold text-white">
-                <Plus size={15} /> Update
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setProductModal(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
+              >
+                <Plus size={16} /> Add product
               </button>
-            </form>
+            </div>
+            <div className="hide-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
+              <button type="button" onClick={() => setProductCategory("all")} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === "all" ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>All products</button>
+              {categories.map((category) => <button type="button" key={category.id} onClick={() => setProductCategory(category.slug)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${productCategory === category.slug ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{category.imageUrl ? <img src={category.imageUrl} alt={category.name} className="mr-1.5 inline h-4 w-4 object-contain" /> : null}{category.name}</button>)}
+            </div>
+            <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {filteredProducts.map((product) => (
+                <article
+                  key={product.id}
+                  className="rounded-[20px] border border-black/6 bg-[#fbfaf7] p-3"
+                >
+                  <div className="flex gap-3">
+                    <ProductMedia
+                      imageUrl={product.imageUrl}
+                      name={product.name}
+                      className="size-24 shrink-0 rounded-2xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#99978f]">
+                            {product.category}
+                          </p>
+                          <h3 className="mt-1 line-clamp-2 text-sm font-semibold">
+                            {product.name}
+                          </h3>
+                        </div>
+                        <span className="status-pill">{product.status}</span>
+                      </div>
+                      <p className="mt-2 text-xs text-[#77766f]">
+                        {product.sku} · {product.stock} in stock
+                      </p>
+                      <strong className="mt-2 block text-sm">
+                        {moneyFromRupees(product.price)}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(product);
+                        setProductModal(true);
+                      }}
+                      className="flex-1 rounded-full border border-black/8 bg-white py-2.5 text-xs font-semibold"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteProduct(product.id)}
+                      className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
+                    >
+                      <Trash2 size={20} />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </section>
+        ) : null}
+
+        {!loading && tab === "categories" ? (
+          <section className="panel p-4 md:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                  Catalog
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold">Categories</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openCategoryModal()}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
+              >
+                <Plus size={16} /> Add category
+              </button>
+            </div>
+            <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {categories.map((category) => (
+                <article
+                  key={category.id}
+                  className="rounded-[20px] border border-black/6 bg-[#fbfaf7] p-3"
+                >
+                  <div className="flex gap-3">
+                    <ProductMedia
+                      imageUrl={category.imageUrl}
+                      name={category.name}
+                      className="size-24 shrink-0 rounded-2xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="line-clamp-2 text-sm font-semibold">
+                            {category.name}
+                          </h3>
+                          <p className="mt-1 text-[10px] text-[#77766f]">
+                            {category.slug}
+                          </p>
+                          {category.description && (
+                            <p className="mt-1 line-clamp-2 text-[11px] text-[#99978f]">
+                              {category.description}
+                            </p>
+                          )}
+                        </div>
+                        <span className={`status-pill ${category.active ? "" : "opacity-50"}`}>
+                          {category.active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-[#77766f]">
+                        Sort order: {category.sortOrder}
+                      </p>
+                      {category.imageUrl ? (
+                        <p className="mt-2 text-xs text-[#079a31]">Has image</p>
+                      ) : (
+                        <p className="mt-2 text-xs text-[#a33a32]">No image</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openCategoryModal(category)}
+                      className="flex-1 rounded-full border border-black/8 bg-white py-2.5 text-xs font-semibold"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteCategory(category.id)}
+                      className="rounded-full border border-black/8 bg-white px-4 py-2.5 text-xs font-semibold text-[#a33a32]"
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                </article>
+              ))}
+              {categories.length === 0 && (
+                <div className="col-span-full text-center py-12 text-[#77766f]">
+                  No categories yet. Click "Add category" to create one.
+                </div>
+              )}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && tab === "inventory" ? (
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Metric
+                label="Units in stock"
+                value={inventorySummary.unitsInStock}
+              />
+              <Metric
+                label="Low-stock products"
+                value={inventorySummary.lowStockProducts}
+              />
+              <Metric
+                label="Inventory value"
+                value={moneyFromPaise(inventorySummary.stockValue)}
+              />
+            </div>
+            <section className="panel p-5">
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-[#efeee8]">
+                  <PackagePlus size={18} />
+                </span>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                    Stock entry
+                  </p>
+                  <h2 className="mt-1 text-xl font-semibold">
+                    Add or remove inventory
+                  </h2>
+                </div>
+              </div>
+              <form
+                onSubmit={adjustInventory}
+                className="mt-5 grid gap-4 md:grid-cols-[1.2fr_.55fr_1.2fr_auto]"
+              >
+                <label className="text-xs font-semibold">
+                  Product
+                  <select required name="productId" className="input-ui mt-2">
+                    <option value="">Select product</option>
+                    {products
+                      .filter((product) => product.status !== "ARCHIVED")
+                      .map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name} ({product.stock})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="text-xs font-semibold">
+                  Quantity change
+                  <input
+                    required
+                    name="quantityDelta"
+                    type="number"
+                    placeholder="25 or -5"
+                    className="input-ui mt-2"
+                  />
+                </label>
+                <label className="text-xs font-semibold">
+                  Reason
+                  <input
+                    required
+                    name="reason"
+                    placeholder="New supplier stock"
+                    className="input-ui mt-2"
+                  />
+                </label>
+                <button className="mt-auto inline-flex h-[43px] items-center justify-center gap-2 rounded-full bg-[#191a17] px-5 text-xs font-semibold text-white">
+                  <Plus size={15} /> Update
+                </button>
+              </form>
+            </section>
+            <section>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-xl font-semibold">Inventory ledger</h2>
+                <span className="text-xs text-[#85847d]">Last 300 movements</span>
+              </div>
+              <div className="table-shell">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Change</th>
+                      <th>Balance</th>
+                      <th>Reason</th>
+                      <th>Actor</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inventory.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>
+                          <strong>{entry.product}</strong>
+                          <span className="mt-1 block text-[11px] text-[#85847d]">
+                            {entry.sku}
+                          </span>
+                        </td>
+                        <td
+                          className={
+                            entry.quantityDelta > 0
+                              ? "text-[#397230]"
+                              : "text-[#a33a32]"
+                          }
+                        >
+                          {entry.quantityDelta > 0 ? "+" : ""}
+                          {entry.quantityDelta}
+                        </td>
+                        <td>{entry.resultingQuantity}</td>
+                        <td>{entry.reason}</td>
+                        <td>{entry.actor ?? "System"}</td>
+                        <td>{dateTime(entry.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        ) : null}
+
+        {!loading && tab === "orders" ? (
           <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xl font-semibold">Inventory ledger</h2>
-              <span className="text-xs text-[#85847d]">Last 300 movements</span>
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                Commerce
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold">Orders</h2>
+            </div>
+            <div className="hide-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1">
+              <button type="button" onClick={() => setOrderStatus("all")} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${orderStatus === "all" ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>All <span className="ml-1 opacity-60">{orders.length}</span></button>
+              {orderStatuses.map((status) => { const count = orders.filter((order) => order.status === status).length; return <button type="button" key={status} onClick={() => setOrderStatus(status)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${orderStatus === status ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{status.replaceAll("_", " ").toLowerCase()} <span className="ml-1 opacity-60">{count}</span></button>; })}
+            </div>
+            <div className="space-y-3">
+              {filteredOrders.map((order) => (
+                <article key={order.id} className="panel p-5">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong>{order.trackingCode}</strong>
+                        <span className="status-pill">
+                          {order.status.replaceAll("_", " ")}
+                        </span>
+                        <span className="status-pill">{order.paymentStatus}</span>
+                      </div>
+                      <p className="mt-2 text-sm font-medium">
+                        {order.customer} · {order.phone}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-[#77766f]">
+                        {order.address}
+                      </p>
+                      <p className="mt-2 text-xs text-[#85847d]">
+                        {order.items
+                          .map((item) => `${item.quantity}× ${item.name}`)
+                          .join(", ")}
+                      </p>
+                    </div>
+                    <strong className="text-xl">{moneyFromRupees(order.total)}</strong>
+                    <div className="grid min-w-[230px] gap-2 sm:grid-cols-2">
+                      <select
+                        value={order.status}
+                        onChange={(event) =>
+                          void updateOrder(order, { status: event.target.value })
+                        }
+                        className="input-ui text-xs"
+                      >
+                        <option>PLACED</option>
+                        <option>CONFIRMED</option>
+                        <option>PACKING</option>
+                        <option>READY</option>
+                        <option>OUT_FOR_DELIVERY</option>
+                        <option>DELIVERED</option>
+                        <option>CANCELLED</option>
+                      </select>
+                      <select
+                        value={order.paymentStatus}
+                        onChange={(event) =>
+                          void updateOrder(order, {
+                            paymentStatus: event.target.value,
+                          })
+                        }
+                        className="input-ui text-xs"
+                      >
+                        <option>PENDING</option>
+                        <option>PAID</option>
+                        <option>FAILED</option>
+                        <option>REFUNDED</option>
+                      </select>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && tab === "users" ? (
+          <section className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Metric label="Registered users" value={customers.length} />
+              <Metric label="Active accounts" value={customers.filter((user) => user.active).length} />
+              <Metric label="Customer revenue" value={moneyFromPaise(customers.reduce((sum, user) => sum + Number(user.spend ?? 0), 0))} />
+            </div>
+            <div>
+              <div className="mb-4"><p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Customers</p><h2 className="mt-2 text-2xl font-semibold">User accounts</h2><p className="mt-1 text-xs text-[#77766f]">Customer logins created from the storefront.</p></div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {customers.map((customer) => (
+                  <article key={customer.id} className="panel p-5">
+                    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block truncate">{customer.name}</strong><p className="mt-1 truncate text-xs text-[#77766f]">{customer.email}</p><p className="mt-1 text-xs text-[#99978f]">{customer.phone || "No phone"}</p></div><span className={`status-pill ${customer.active ? "" : "opacity-50"}`}>{customer.active ? "ACTIVE" : "DISABLED"}</span></div>
+                    <div className="mt-5 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-[#f6f5f0] p-3"><span className="text-[10px] text-[#85847d]">Orders</span><strong className="mt-1 block text-lg">{customer.orders ?? 0}</strong></div><div className="rounded-2xl bg-[#f6f5f0] p-3"><span className="text-[10px] text-[#85847d]">Spend</span><strong className="mt-1 block text-lg">{moneyFromPaise(customer.spend ?? 0)}</strong></div></div>
+                    <div className="mt-4 flex items-center justify-between text-[10px] text-[#99978f]"><span>Joined {new Date(customer.createdAt).toLocaleDateString("en-IN")}</span><button type="button" onClick={() => void toggleCustomer(customer)} className="rounded-full border border-black/8 bg-white px-3 py-2 text-[10px] font-semibold text-[#55544f]">{customer.active ? "Disable" : "Enable"}</button></div>
+                  </article>
+                ))}
+              </div>
+              {customers.length === 0 ? <div className="panel p-10 text-center text-sm text-[#77766f]">No customer accounts have been created yet.</div> : null}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && tab === "riders" ? (
+          <div className="space-y-6">
+            <header className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                  Live fleet
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+                  Track riders
+                </h2>
+                <p className="mt-1 text-xs text-[#77766f]">
+                  Map positions refresh automatically every 10 seconds.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <select
+                  value={selectedRider}
+                  onChange={(event) => setSelectedRider(event.target.value)}
+                  className="input-ui max-w-[280px]"
+                >
+                  <option value="all">All active riders</option>
+                  {drivers.map((driver) => (
+                    <option key={driver.id} value={driver.id}>
+                      {driver.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </header>
+
+            <section className="panel overflow-hidden relative">
+              <MapClient
+                className="h-[260px] sm:h-[440px] lg:h-[560px] rounded-none"
+                points={fleetPoints}
+              />
+              <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 flex flex-col gap-1.5 lg:flex-row">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                  <span className="w-2 h-2 rounded-full bg-[#7fe092]" /> Online
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                  {visibleFleet.length} active
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
+                  {deliveries.filter((d) => d.status === "DELIVERED").length}{" "}
+                  delivered today
+                </span>
+              </div>
+            </section>
+
+            <div className="grid gap-4 lg:grid-cols-[1fr_1.25fr]">
+              <section className="panel p-5">
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <Truck className="text-[#39a853]" size={20} />
+                  Assign a rider
+                </h3>
+                <form onSubmit={assignDelivery} className="mt-4 space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[#77766f] block">
+                      Unassigned order
+                    </label>
+                    <select
+                      required
+                      name="orderId"
+                      className="input-ui w-full"
+                    >
+                      <option value="">Choose order</option>
+                      {unassigned.map((order) => (
+                        <option key={order.id} value={order.id}>
+                          {order.trackingCode} · {order.customer}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[#77766f] block">
+                      Active rider
+                    </label>
+                    <select
+                      required
+                      name="driverId"
+                      className="input-ui w-full"
+                    >
+                      <option value="">Choose rider</option>
+                      {drivers
+                        .filter((driver) => driver.active)
+                        .map((driver) => (
+                          <option key={driver.id} value={driver.id}>
+                            {driver.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[#77766f] block">
+                      ETA in minutes
+                    </label>
+                    <input
+                      name="etaMinutes"
+                      type="number"
+                      min="1"
+                      max="1440"
+                      defaultValue="30"
+                      className="input-ui w-full"
+                    />
+                  </div>
+                  <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#191a17] py-3.5 text-sm font-semibold text-white hover:bg-[#111512] transition-colors">
+                    <Truck size={17} /> Assign delivery
+                  </button>
+                </form>
+                {unassigned.length === 0 && (
+                  <div className="mt-6 p-4 rounded-xl border border-dashed border-black/12 bg-[#fbfaf7] text-center">
+                    <p className="text-xs font-semibold text-[#77766f]">No unassigned orders</p>
+                    <p className="mt-1 text-[11px] text-[#99978f]">
+                      All orders currently have a rider assigned.
+                    </p>
+                  </div>
+                )}
+              </section>
+
+              <section className="panel p-5">
+                <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
+                  <Package className="text-[#39a853]" size={20} />
+                  Active and recent deliveries
+                </h3>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {(() => {
+                    const filterTabs: Array<{ id: string; label: string; active: string; idle: string }> = [
+                      { id: "all", label: "All", active: "bg-[#191a17] text-white", idle: "bg-[#f6f5f0] text-[#77766f] hover:bg-[#ecebe6]" },
+                      { id: "UNASSIGNED", label: "Unassigned", active: "bg-[#fef3c7] text-[#92400e] ring-1 ring-[#f59e0b]/40", idle: "bg-[#fef3c7]/50 text-[#92400e] hover:bg-[#fef3c7]" },
+                      { id: "ASSIGNED", label: "Assigned", active: "bg-[#dbeafe] text-[#1e40af] ring-1 ring-[#3b82f6]/40", idle: "bg-[#dbeafe]/50 text-[#1e40af] hover:bg-[#dbeafe]" },
+                      { id: "PICKED_UP", label: "Picked up", active: "bg-[#e0e7ff] text-[#3730a3] ring-1 ring-[#6366f1]/40", idle: "bg-[#e0e7ff]/50 text-[#3730a3] hover:bg-[#e0e7ff]" },
+                      { id: "ON_THE_WAY", label: "On the way", active: "bg-[#d1fae5] text-[#065f46] ring-1 ring-[#10b981]/40", idle: "bg-[#d1fae5]/50 text-[#065f46] hover:bg-[#d1fae5]" },
+                      { id: "DELIVERED", label: "Delivered", active: "bg-[#dcfce7] text-[#166534] ring-1 ring-[#22c55e]/40", idle: "bg-[#dcfce7]/50 text-[#166534] hover:bg-[#dcfce7]" },
+                      { id: "FAILED", label: "Failed", active: "bg-[#fee2e2] text-[#991b1b] ring-1 ring-[#ef4444]/40", idle: "bg-[#fee2e2]/50 text-[#991b1b] hover:bg-[#fee2e2]" },
+                    ];
+                    return filterTabs.map((status) => (
+                      <button
+                        key={status.id}
+                        type="button"
+                        onClick={() => setDeliveryStatusFilter(status.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          deliveryStatusFilter === status.id ? status.active : status.idle
+                        }`}
+                      >
+                        {status.label}
+                        <span className={`rounded-full px-1.5 text-[10px] ${
+                          deliveryStatusFilter === status.id ? "bg-black/10" : "bg-black/5"
+                        }`}>
+                          {status.id === "all"
+                            ? deliveries.length
+                            : deliveries.filter((d) => d.status === status.id).length}
+                        </span>
+                      </button>
+                    ));
+                  })()}
+                </div>
+                <div className="mt-4 space-y-2">
+                  {(() => {
+                    const filteredDeliveries =
+                      deliveryStatusFilter === "all"
+                        ? deliveries
+                        : deliveries.filter((d) => d.status === deliveryStatusFilter);
+                    if (filteredDeliveries.length === 0) {
+                      return (
+                        <div className="panel p-6 text-center text-sm text-[#77766f]">
+                          No deliveries in this category.
+                        </div>
+                      );
+                    }
+                    return (
+                      <>
+                        {filteredDeliveries.map((delivery) => (
+                          <div
+                            key={delivery.id}
+                            className="flex flex-col gap-3 rounded-xl border border-black/6 p-4 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <strong className="text-sm">
+                                  {delivery.trackingCode}
+                                </strong>
+                                {statusBadge(delivery.status)}
+                              </div>
+                              <p className="mt-1 text-xs text-[#77766f]">
+                                {delivery.driver ? (
+                                  <>
+                                    <Navigation className="inline-block mr-1" size={11} />
+                                    {delivery.driver}
+                                  </>
+                                ) : (
+                                  <>
+                                    <AlertCircle className="inline-block mr-1" size={11} />
+                                    Unassigned
+                                  </>
+                                )}{" "}
+                                · <User className="inline-block mr-1" size={11} />
+                                {delivery.customer}
+                              </p>
+                              <p className="mt-1 text-[11px] text-[#99978f] flex items-center gap-1">
+                                <MapPin className="inline-block" size={11} />
+                                Last GPS: {dateTime(delivery.lastLocationAt)}
+                              </p>
+                            </div>
+                            <div className="mt-3 sm:mt-0">
+                              <select
+                                value={delivery.status}
+                                onChange={(event) =>
+                                  void updateDelivery(delivery, event.target.value)
+                                }
+                                className="input-ui w-full sm:w-[170px] text-xs"
+                              >
+                                <option>UNASSIGNED</option>
+                                <option>ASSIGNED</option>
+                                <option>PICKED_UP</option>
+                                <option>ON_THE_WAY</option>
+                                <option>DELIVERED</option>
+                                <option>FAILED</option>
+                              </select>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()}
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : null}
+
+        {!loading && tab === "staff" ? (
+          <section className="panel p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                  Access
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold">Staff accounts</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStaffModal(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
+              >
+                <Plus size={15} /> Add staff
+              </button>
+            </div>
+            <div className="table-shell mt-5">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Contact</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {staff.map((user) => (
+                    <tr key={user.id}>
+                      <td>
+                        <strong>{user.name}</strong>
+                        <span className="mt-1 block text-[11px] text-[#85847d]">
+                          {user.email}
+                        </span>
+                      </td>
+                      <td>{user.role}</td>
+                      <td>{user.phone ?? "—"}</td>
+                      <td>
+                        <span className="status-pill">
+                          {user.active ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => void toggleStaff(user)}
+                          className="rounded-full border border-black/8 px-3 py-2 text-xs font-semibold"
+                        >
+                          {user.active ? "Deactivate" : "Activate"}
+                        </button>
+                        {user.role !== "ADMIN" && (
+                          <button
+                            type="button"
+                            onClick={() => void deleteStaff(user)}
+                            className="rounded-full border border-black/8 px-3 py-2 text-xs font-semibold text-[#a33a32]"
+                          >
+                            <Trash2 size={20} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && tab === "audit" ? (
+          <section>
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                Compliance
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold">Audit log</h2>
             </div>
             <div className="table-shell">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th>Change</th>
-                    <th>Balance</th>
-                    <th>Reason</th>
+                    <th>Action</th>
+                    <th>Entity</th>
                     <th>Actor</th>
+                    <th>Metadata</th>
                     <th>Date</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {inventory.map((entry) => (
+                  {audit.map((entry) => (
                     <tr key={entry.id}>
                       <td>
-                        <strong>{entry.product}</strong>
-                        <span className="mt-1 block text-[11px] text-[#85847d]">
-                          {entry.sku}
+                        <span className="status-pill">{entry.action}</span>
+                      </td>
+                      <td>
+                        {entry.entityType}
+                        <span className="mt-1 block max-w-[150px] truncate text-[11px] text-[#85847d]">
+                          {entry.entityId}
                         </span>
                       </td>
-                      <td
-                        className={
-                          entry.quantityDelta > 0
-                            ? "text-[#397230]"
-                            : "text-[#a33a32]"
-                        }
-                      >
-                        {entry.quantityDelta > 0 ? "+" : ""}
-                        {entry.quantityDelta}
+                      <td>
+                        {entry.actor ?? "System"}
+                        <span className="mt-1 block text-[11px] text-[#85847d]">
+                          {entry.actorEmail}
+                        </span>
                       </td>
-                      <td>{entry.resultingQuantity}</td>
-                      <td>{entry.reason}</td>
-                      <td>{entry.actor ?? "System"}</td>
+                      <td>
+                        <code className="block max-w-[260px] truncate text-[11px]">
+                          {JSON.stringify(entry.metadata)}
+                        </code>
+                      </td>
                       <td>{dateTime(entry.createdAt)}</td>
                     </tr>
                   ))}
@@ -1094,791 +1508,342 @@ const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
               </table>
             </div>
           </section>
-        </div>
-      ) : null}
+        ) : null}
 
-      {!loading && tab === "orders" ? (
-        <section>
-          <div className="mb-4">
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-              Commerce
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold">Orders</h2>
-          </div>
-          <div className="hide-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1">
-            <button type="button" onClick={() => setOrderStatus("all")} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${orderStatus === "all" ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>All <span className="ml-1 opacity-60">{orders.length}</span></button>
-            {orderStatuses.map((status) => { const count = orders.filter((order) => order.status === status).length; return <button type="button" key={status} onClick={() => setOrderStatus(status)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold ${orderStatus === status ? "bg-[#191a17] text-white" : "border border-black/7 bg-white"}`}>{status.replaceAll("_", " ").toLowerCase()} <span className="ml-1 opacity-60">{count}</span></button>; })}
-          </div>
-          <div className="space-y-3">
-            {filteredOrders.map((order) => (
-              <article key={order.id} className="panel p-5">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <strong>{order.trackingCode}</strong>
-                      <span className="status-pill">
-                        {order.status.replaceAll("_", " ")}
-                      </span>
-                      <span className="status-pill">{order.paymentStatus}</span>
-                    </div>
-                    <p className="mt-2 text-sm font-medium">
-                      {order.customer} · {order.phone}
-                    </p>
-                    <p className="mt-1 text-xs leading-5 text-[#77766f]">
-                      {order.address}
-                    </p>
-                    <p className="mt-2 text-xs text-[#85847d]">
-                      {order.items
-                        .map((item) => `${item.quantity}× ${item.name}`)
-                        .join(", ")}
-                    </p>
-                  </div>
-                  <strong className="text-xl">{moneyFromRupees(order.total)}</strong>
-                  <div className="grid min-w-[230px] gap-2 sm:grid-cols-2">
-                    <select
-                      value={order.status}
-                      onChange={(event) =>
-                        void updateOrder(order, { status: event.target.value })
-                      }
-                      className="input-ui text-xs"
-                    >
-                      <option>PLACED</option>
-                      <option>CONFIRMED</option>
-                      <option>PACKING</option>
-                      <option>READY</option>
-                      <option>OUT_FOR_DELIVERY</option>
-                      <option>DELIVERED</option>
-                      <option>CANCELLED</option>
-                    </select>
-                    <select
-                      value={order.paymentStatus}
-                      onChange={(event) =>
-                        void updateOrder(order, {
-                          paymentStatus: event.target.value,
-                        })
-                      }
-                      className="input-ui text-xs"
-                    >
-                      <option>PENDING</option>
-                      <option>PAID</option>
-                      <option>FAILED</option>
-                      <option>REFUNDED</option>
-                    </select>
-                  </div>
+        {productModal ? (
+          <div className="modal-backdrop">
+            <form onSubmit={saveProduct} className="modal-card p-5 md:p-7">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
+                    Catalog editor
+                  </p>
+                  <h2 className="mt-2 text-2xl font-semibold">
+                    {editing ? "Edit product" : "Add product"}
+                  </h2>
                 </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {!loading && tab === "users" ? (
-        <section className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Metric label="Registered users" value={customers.length} />
-            <Metric label="Active accounts" value={customers.filter((user) => user.active).length} />
-            <Metric label="Customer revenue" value={moneyFromPaise(customers.reduce((sum, user) => sum + Number(user.spend ?? 0), 0))} />
-          </div>
-          <div>
-            <div className="mb-4"><p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Customers</p><h2 className="mt-2 text-2xl font-semibold">User accounts</h2><p className="mt-1 text-xs text-[#77766f]">Customer logins created from the storefront.</p></div>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {customers.map((customer) => (
-                <article key={customer.id} className="panel p-5">
-                  <div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block truncate">{customer.name}</strong><p className="mt-1 truncate text-xs text-[#77766f]">{customer.email}</p><p className="mt-1 text-xs text-[#99978f]">{customer.phone || "No phone"}</p></div><span className={`status-pill ${customer.active ? "" : "opacity-50"}`}>{customer.active ? "ACTIVE" : "DISABLED"}</span></div>
-                  <div className="mt-5 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-[#f6f5f0] p-3"><span className="text-[10px] text-[#85847d]">Orders</span><strong className="mt-1 block text-lg">{customer.orders ?? 0}</strong></div><div className="rounded-2xl bg-[#f6f5f0] p-3"><span className="text-[10px] text-[#85847d]">Spend</span><strong className="mt-1 block text-lg">{moneyFromPaise(customer.spend ?? 0)}</strong></div></div>
-                  <div className="mt-4 flex items-center justify-between text-[10px] text-[#99978f]"><span>Joined {new Date(customer.createdAt).toLocaleDateString("en-IN")}</span><button type="button" onClick={() => void toggleCustomer(customer)} className="rounded-full border border-black/8 bg-white px-3 py-2 text-[10px] font-semibold text-[#55544f]">{customer.active ? "Disable" : "Enable"}</button></div>
-                </article>
-              ))}
-            </div>
-            {customers.length === 0 ? <div className="panel p-10 text-center text-sm text-[#77766f]">No customer accounts have been created yet.</div> : null}
-          </div>
-        </section>
-      ) : null}
-
-      {!loading && tab === "riders" ? (
-        <div className="space-y-6">
-          <header className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                Live fleet
-              </p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight">
-                Track riders
-              </h2>
-              <p className="mt-1 text-xs text-[#77766f]">
-                Map positions refresh automatically every 10 seconds.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <select
-                value={selectedRider}
-                onChange={(event) => setSelectedRider(event.target.value)}
-                className="input-ui max-w-[280px]"
-              >
-                <option value="all">All active riders</option>
-                {drivers.map((driver) => (
-                  <option key={driver.id} value={driver.id}>
-                    {driver.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </header>
-
-          <section className="panel overflow-hidden relative">
-            <MapClient
-              className="h-[260px] sm:h-[440px] lg:h-[560px] rounded-none"
-              points={fleetPoints}
-            />
-            <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 flex flex-col gap-1.5 lg:flex-row">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-[#7fe092]" /> Online
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
-                {visibleFleet.length} active
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold shadow-sm">
-                {deliveries.filter((d) => d.status === "DELIVERED").length}
-                delivered today
-              </span>
-            </div>
-          </section>
-
-          <div className="grid gap-4 lg:grid-cols-[1fr_1.25fr]">
-            <section className="panel p-5">
-              <h3 className="text-lg font-semibold flex items-center gap-2">
-                <Truck className="text-[#39a853]" size={20} />
-                Assign a rider
-              </h3>
-              <form onSubmit={assignDelivery} className="mt-4 space-y-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#77766f] block">
-                    Unassigned order
-                  </label>
-                  <select
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductModal(false);
+                    setEditing(null);
+                  }}
+                  className="grid size-10 place-items-center rounded-full bg-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <input
+                type="hidden"
+                name="existingImageUrl"
+                defaultValue={editing?.imageUrl ?? ""}
+              />
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="Product name">
+                  <input
+                    name="name"
                     required
-                    name="orderId"
-                    className="input-ui w-full"
+                    defaultValue={editing?.name}
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <Field label="SKU">
+                  <input
+                    name="sku"
+                    required
+                    defaultValue={editing?.sku}
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <Field label="Slug">
+                  <input
+                    name="slug"
+                    required
+                    pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                    defaultValue={editing?.slug}
+                    placeholder="cadbury-dairy-milk-110g"
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <Field label="Category">
+                  <select
+                    name="categoryId"
+                    required
+                    defaultValue={editing?.categoryId}
+                    className="input-ui mt-2"
                   >
-                    <option value="">Choose order</option>
-                    {unassigned.map((order) => (
-                      <option key={order.id} value={order.id}>
-                        {order.trackingCode} · {order.customer}
+                    <option value="">Select category</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
                       </option>
                     ))}
                   </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#77766f] block">
-                    Active rider
-                  </label>
-                  <select
-                    required
-                    name="driverId"
-                    className="input-ui w-full"
-                  >
-                    <option value="">Choose rider</option>
-                    {drivers
-                      .filter((driver) => driver.active)
-                      .map((driver) => (
-                        <option key={driver.id} value={driver.id}>
-                          {driver.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#77766f] block">
-                    ETA in minutes
-                  </label>
+                </Field>
+                <Field label="Selling price">
                   <input
-                    name="etaMinutes"
+                    name="price"
                     type="number"
-                    min="1"
-                    max="1440"
-                    defaultValue="30"
-                    className="input-ui w-full"
+                    min="0"
+                    step="0.01"
+                    required
+                    defaultValue={editing?.price}
+                    className="input-ui mt-2"
                   />
-                </div>
-                <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#191a17] py-3.5 text-sm font-semibold text-white hover:bg-[#111512] transition-colors">
-                  <Truck size={17} /> Assign delivery
-                </button>
-              </form>
-              {unassigned.length === 0 && (
-                <div className="mt-6 p-4 rounded-xl border border-dashed border-black/12 bg-[#fbfaf7] text-center">
-                  <p className="text-xs font-semibold text-[#77766f]">No unassigned orders</p>
-                  <p className="mt-1 text-[11px] text-[#99978f]">
-                    All orders currently have a rider assigned.
-                  </p>
-                </div>
-              )}
-            </section>
-
-            <section className="panel p-5">
-              <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
-                <Package className="text-[#39a853]" size={20} />
-                Active and recent deliveries
-              </h3>
-              <div className="mb-4 flex flex-wrap gap-2">
-                {(() => {
-                  const filterTabs: Array<{ id: string; label: string; active: string; idle: string }> = [
-                    { id: "all", label: "All", active: "bg-[#191a17] text-white", idle: "bg-[#f6f5f0] text-[#77766f] hover:bg-[#ecebe6]" },
-                    { id: "UNASSIGNED", label: "Unassigned", active: "bg-[#fef3c7] text-[#92400e] ring-1 ring-[#f59e0b]/40", idle: "bg-[#fef3c7]/50 text-[#92400e] hover:bg-[#fef3c7]" },
-                    { id: "ASSIGNED", label: "Assigned", active: "bg-[#dbeafe] text-[#1e40af] ring-1 ring-[#3b82f6]/40", idle: "bg-[#dbeafe]/50 text-[#1e40af] hover:bg-[#dbeafe]" },
-                    { id: "PICKED_UP", label: "Picked up", active: "bg-[#e0e7ff] text-[#3730a3] ring-1 ring-[#6366f1]/40", idle: "bg-[#e0e7ff]/50 text-[#3730a3] hover:bg-[#e0e7ff]" },
-                    { id: "ON_THE_WAY", label: "On the way", active: "bg-[#d1fae5] text-[#065f46] ring-1 ring-[#10b981]/40", idle: "bg-[#d1fae5]/50 text-[#065f46] hover:bg-[#d1fae5]" },
-                    { id: "DELIVERED", label: "Delivered", active: "bg-[#dcfce7] text-[#166534] ring-1 ring-[#22c55e]/40", idle: "bg-[#dcfce7]/50 text-[#166534] hover:bg-[#dcfce7]" },
-                    { id: "FAILED", label: "Failed", active: "bg-[#fee2e2] text-[#991b1b] ring-1 ring-[#ef4444]/40", idle: "bg-[#fee2e2]/50 text-[#991b1b] hover:bg-[#fee2e2]" },
-                  ];
-                  return filterTabs.map((status) => (
-                    <button
-                      key={status.id}
-                      type="button"
-                      onClick={() => setDeliveryStatusFilter(status.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        deliveryStatusFilter === status.id ? status.active : status.idle
-                      }`}
-                    >
-                      {status.label}
-                      <span className={`rounded-full px-1.5 text-[10px] ${
-                        deliveryStatusFilter === status.id ? "bg-black/10" : "bg-black/5"
-                      }`}>
-                        {status.id === "all"
-                          ? deliveries.length
-                          : deliveries.filter((d) => d.status === status.id).length}
-                      </span>
-                    </button>
-                  ));
-                })()}
-              </div>
-              <div className="mt-4 space-y-2">
-                {(() => {
-                  const filteredDeliveries =
-                    deliveryStatusFilter === "all"
-                      ? deliveries
-                      : deliveries.filter((d) => d.status === deliveryStatusFilter);
-                  if (filteredDeliveries.length === 0) {
-                    return (
-                      <div className="panel p-6 text-center text-sm text-[#77766f]">
-                        No deliveries in this category.
-                      </div>
-                    );
-                  }
-                  return (
-                    <>
-                      {filteredDeliveries.map((delivery) => (
-                    <div
-                      key={delivery.id}
-                      className="flex flex-col gap-3 rounded-xl border border-black/6 p-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <strong className="text-sm">
-                            {delivery.trackingCode}
-                          </strong>
-                          {statusBadge(delivery.status)}
-                        </div>
-                        <p className="mt-1 text-xs text-[#77766f]">
-                          {delivery.driver ? (
-                            <>
-                              <Navigation className="inline-block mr-1" size={11} />
-                              {delivery.driver}
-                            </>
-                          ) : (
-                            <>
-                              <AlertCircle className="inline-block mr-1" size={11} />
-                              Unassigned
-                            </>
-                          )}{" "}
-                          · <User className="inline-block mr-1" size={11} />
-                          {delivery.customer}
-                        </p>
-                        <p className="mt-1 text-[11px] text-[#99978f] flex items-center gap-1">
-                          <MapPin className="inline-block" size={11} />
-                          Last GPS: {dateTime(delivery.lastLocationAt)}
-                        </p>
-                      </div>
-                      <div className="mt-3 sm:mt-0">
-                        <select
-                          value={delivery.status}
-                          onChange={(event) =>
-                            void updateDelivery(delivery, event.target.value)
-                          }
-                          className="input-ui w-full sm:w-[170px] text-xs"
-                        >
-                          <option>UNASSIGNED</option>
-                          <option>ASSIGNED</option>
-                          <option>PICKED_UP</option>
-                          <option>ON_THE_WAY</option>
-                          <option>DELIVERED</option>
-                          <option>FAILED</option>
-                        </select>
-                      </div>
-                    </div>
-                  ))}
-                </>
-              );
-            })()}
-              </div>
-            </section>
-          </div>
-        </div>
-      ) : null}
-
-      {!loading && tab === "staff" ? (
-        <section className="panel p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                Access
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold">Staff accounts</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => setStaffModal(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#191a17] px-5 py-3 text-xs font-semibold text-white"
-            >
-              <Plus size={15} /> Add staff
-            </button>
-          </div>
-          <div className="table-shell mt-5">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Contact</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {staff.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <strong>{user.name}</strong>
-                      <span className="mt-1 block text-[11px] text-[#85847d]">
-                        {user.email}
-                      </span>
-                    </td>
-                    <td>{user.role}</td>
-                    <td>{user.phone ?? "—"}</td>
-                    <td>
-                      <span className="status-pill">
-                        {user.active ? "ACTIVE" : "INACTIVE"}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => void toggleStaff(user)}
-                        className="rounded-full border border-black/8 px-3 py-2 text-xs font-semibold"
-                      >
-                        {user.active ? "Deactivate" : "Activate"}
-                      </button>
-                      {user.role !== "ADMIN" && (
-                        <button
-                          type="button"
-                          onClick={() => void deleteStaff(user)}
-                          className="rounded-full border border-black/8 px-3 py-2 text-xs font-semibold text-[#a33a32]"
-                        >
-                          <Trash2 size={20} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {!loading && tab === "audit" ? (
-        <section>
-          <div className="mb-4">
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-              Compliance
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold">Audit log</h2>
-          </div>
-          <div className="table-shell">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Entity</th>
-                  <th>Actor</th>
-                  <th>Metadata</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {audit.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>
-                      <span className="status-pill">{entry.action}</span>
-                    </td>
-                    <td>
-                      {entry.entityType}
-                      <span className="mt-1 block max-w-[150px] truncate text-[11px] text-[#85847d]">
-                        {entry.entityId}
-                      </span>
-                    </td>
-                    <td>
-                      {entry.actor ?? "System"}
-                      <span className="mt-1 block text-[11px] text-[#85847d]">
-                        {entry.actorEmail}
-                      </span>
-                    </td>
-                    <td>
-                      <code className="block max-w-[260px] truncate text-[11px]">
-                        {JSON.stringify(entry.metadata)}
-                      </code>
-                    </td>
-                    <td>{dateTime(entry.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {productModal ? (
-        <div className="modal-backdrop">
-          <form onSubmit={saveProduct} className="modal-card p-5 md:p-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">
-                  Catalog editor
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold">
-                  {editing ? "Edit product" : "Add product"}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setProductModal(false);
-                  setEditing(null);
-                }}
-                className="grid size-10 place-items-center rounded-full bg-white"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <input
-              type="hidden"
-              name="existingImageUrl"
-              defaultValue={editing?.imageUrl ?? ""}
-            />
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Product name">
-                <input
-                  name="name"
-                  required
-                  defaultValue={editing?.name}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="SKU">
-                <input
-                  name="sku"
-                  required
-                  defaultValue={editing?.sku}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Slug">
-                <input
-                  name="slug"
-                  required
-                  pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                  defaultValue={editing?.slug}
-                  placeholder="cadbury-dairy-milk-110g"
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Category">
-                <select
-                  name="categoryId"
-                  required
-                  defaultValue={editing?.categoryId}
-                  className="input-ui mt-2"
-                >
-                  <option value="">Select category</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Selling price">
-                <input
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  defaultValue={editing?.price}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="MRP">
-                <input
-                  name="mrp"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue={editing?.mrp ?? ""}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Unit">
-                <input
-                  name="unit"
-                  required
-                  defaultValue={editing?.unit}
-                  placeholder="1 kg"
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Status">
-                <select
-                  name="status"
-                  defaultValue={editing?.status ?? "ACTIVE"}
-                  className="input-ui mt-2"
-                >
-                  <option value="ACTIVE">Active</option>
-                  <option value="DRAFT">Draft</option>
-                  <option value="ARCHIVED">Archived</option>
-                </select>
-              </Field>
-              <Field label="Current stock">
-                <input
-                  name="stock"
-                  type="number"
-                  min="0"
-                  required
-                  defaultValue={editing?.stock ?? 0}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Low-stock threshold">
-                <input
-                  name="reorderAt"
-                  type="number"
-                  min="0"
-                  required
-                  defaultValue={editing?.reorderAt ?? 10}
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <label className="text-xs font-semibold sm:col-span-2">
-                Description
-                <textarea
-                  name="description"
-                  rows={4}
-                  required
-                  defaultValue={editing?.description}
-                  className="input-ui mt-2 resize-none"
-                />
-              </label>
-              <label className="text-xs font-semibold sm:col-span-2">
-                Product image
-                <input
-                  name="image"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  className="mt-2 block w-full rounded-2xl border border-dashed border-black/15 bg-white p-4 text-xs"
-                />
-                <span className="mt-2 flex items-center gap-2 text-[11px] font-normal text-[#85847d]">
-                  <Upload size={13} /> JPG, PNG, WebP or AVIF, maximum 5 MB.
-                  Images are stored in PostgreSQL.
-                </span>
-              </label>
-              {editing?.imageUrl ? (
-                <div className="sm:col-span-2">
-                  <ProductMedia
-                    imageUrl={editing.imageUrl}
-                    name={editing.name}
-                    className="h-44 rounded-2xl"
+                </Field>
+                <Field label="MRP">
+                  <input
+                    name="mrp"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    defaultValue={editing?.mrp ?? ""}
+                    className="input-ui mt-2"
                   />
-                </div>
-              ) : null}
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setProductModal(false);
-                  setEditing(null);
-                }}
-                className="rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button className="rounded-full bg-[#191a17] px-6 py-3 text-xs font-semibold text-white">
-                Save product
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-
-      {categoryModal ? (
-        <div className="modal-backdrop">
-          <form onSubmit={createCategory} className="modal-card max-w-xl p-5 md:p-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Catalog</p>
-                <h2 className="mt-2 text-2xl font-semibold">
-                  {editingCategory ? "Edit category" : "New category"}
-                </h2>
-              </div>
-              <button type="button" onClick={closeCategoryModal} className="grid size-10 place-items-center rounded-full bg-white">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Category name">
-                <input name="name" required defaultValue={editingCategory?.name || ""} className="input-ui mt-2" placeholder="Beverages" />
-              </Field>
-              <Field label="Slug">
-                <input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" defaultValue={editingCategory?.slug || ""} className="input-ui mt-2" placeholder="beverages" />
-              </Field>
-              <Field label="Sort order">
-                <input name="sortOrder" type="number" min="0" defaultValue={editingCategory?.sortOrder ?? 0} className="input-ui mt-2" />
-              </Field>
-              <label className="text-xs font-semibold sm:col-span-2">
-                Description
-                <textarea name="description" rows={3} defaultValue={editingCategory?.description || ""} className="input-ui mt-2 resize-none" />
-              </label>
-              <label className="text-xs font-semibold sm:col-span-2">
-                Category image
-                <div className="relative mt-2">
+                </Field>
+                <Field label="Unit">
+                  <input
+                    name="unit"
+                    required
+                    defaultValue={editing?.unit}
+                    placeholder="1 kg"
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <Field label="Status">
+                  <select
+                    name="status"
+                    defaultValue={editing?.status ?? "ACTIVE"}
+                    className="input-ui mt-2"
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="DRAFT">Draft</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                </Field>
+                <Field label="Current stock">
+                  <input
+                    name="stock"
+                    type="number"
+                    min="0"
+                    required
+                    defaultValue={editing?.stock ?? 0}
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <Field label="Low-stock threshold">
+                  <input
+                    name="reorderAt"
+                    type="number"
+                    min="0"
+                    required
+                    defaultValue={editing?.reorderAt ?? 10}
+                    className="input-ui mt-2"
+                  />
+                </Field>
+                <label className="text-xs font-semibold sm:col-span-2">
+                  Description
+                  <textarea
+                    name="description"
+                    rows={4}
+                    required
+                    defaultValue={editing?.description}
+                    className="input-ui mt-2 resize-none"
+                  />
+                </label>
+                <label className="text-xs font-semibold sm:col-span-2">
+                  Product image
                   <input
                     name="image"
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/avif"
-                    onChange={handleCategoryImageChange}
-                    className="sr-only"
-                    id="category-image-upload"
+                    className="mt-2 block w-full rounded-2xl border border-dashed border-black/15 bg-white p-4 text-xs"
                   />
-                  <label htmlFor="category-image-upload" className="block w-full rounded-2xl border border-dashed border-black/15 bg-white p-4 text-xs cursor-pointer transition hover:border-black/30">
-                    {categoryImagePreview ? (
-                      <>
-                        <img src={categoryImagePreview} alt="Preview" className="mx-auto h-32 w-auto object-contain rounded-xl" />
-                        <p className="mt-2 text-center text-xs text-[#85847d]">Click to change image</p>
-                      </>
-                    ) : (
-                      <span className="flex flex-col items-center gap-1">
-                        <Upload size={24} className="text-[#85847d]" />
-                        <span>Upload Image</span>
-                      </span>
-                    )}
-                  </label>
-                </div>
-                <span className="mt-2 flex items-center gap-2 text-[11px] font-normal text-[#85847d]">
-                  <Upload size={13} /> JPG, PNG, WebP or AVIF, maximum 5 MB. Optional — stored in Supabase Storage.
-                </span>
-                {categoryImagePreview && !categoryImage && editingCategory?.imageUrl && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCategoryImagePreview(null);
-                      setEditingCategory({ ...editingCategory, imageUrl: null });
-                    }}
-                    className="mt-2 text-xs text-red-600 hover:underline"
-                  >
-                    Remove image
-                  </button>
-                )}
-              </label>
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeCategoryModal}
-                className="rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button className="rounded-full bg-[#191a17] px-6 py-3 text-xs font-semibold text-white">
-                {editingCategory ? "Save category" : "Create category"}
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : null}
+                  <span className="mt-2 flex items-center gap-2 text-[11px] font-normal text-[#85847d]">
+                    <Upload size={13} /> JPG, PNG, WebP or AVIF, maximum 5 MB.
+                    Images are stored in PostgreSQL.
+                  </span>
+                </label>
+                {editing?.imageUrl ? (
+                  <div className="sm:col-span-2">
+                    <ProductMedia
+                      imageUrl={editing.imageUrl}
+                      name={editing.name}
+                      className="h-44 rounded-2xl"
+                    />
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductModal(false);
+                    setEditing(null);
+                  }}
+                  className="rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button className="rounded-full bg-[#191a17] px-6 py-3 text-xs font-semibold text-white">
+                  Save product
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
 
-      {staffModal ? (
-        <div className="modal-backdrop">
-          <form
-            onSubmit={createStaff}
-            className="modal-card max-w-xl p-5 md:p-7"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-semibold">Add staff account</h2>
-              <button
-                type="button"
-                onClick={() => setStaffModal(false)}
-                className="grid size-10 place-items-center rounded-full bg-white"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Name">
-                <input name="name" required className="input-ui mt-2" />
-              </Field>
-              <Field label="Email">
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  className="input-ui mt-2"
-                />
-              </Field>
-              <Field label="Phone">
-                <input name="phone" type="tel" pattern="^\+?\d{8,15}$" className="input-ui mt-2" />
-              </Field>
-              <Field label="Role">
-                <select name="role" className="input-ui mt-2">
-                  <option value="DELIVERY">Delivery rider</option>
-                  <option value="ADMIN">Administrator</option>
-                </select>
-              </Field>
-              <Field label="Temporary password">
-                <div className="flex items-center gap-2">
+        {categoryModal ? (
+          <div className="modal-backdrop">
+            <form onSubmit={createCategory} className="modal-card max-w-xl p-5 md:p-7">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[.14em] text-[#99978f]">Catalog</p>
+                  <h2 className="mt-2 text-2xl font-semibold">
+                    {editingCategory ? "Edit category" : "New category"}
+                  </h2>
+                </div>
+                <button type="button" onClick={closeCategoryModal} className="grid size-10 place-items-center rounded-full bg-white">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="Category name">
+                  <input name="name" required defaultValue={editingCategory?.name || ""} className="input-ui mt-2" placeholder="Beverages" />
+                </Field>
+                <Field label="Slug">
+                  <input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" defaultValue={editingCategory?.slug || ""} className="input-ui mt-2" placeholder="beverages" />
+                </Field>
+                <Field label="Sort order">
+                  <input name="sortOrder" type="number" min="0" defaultValue={editingCategory?.sortOrder ?? 0} className="input-ui mt-2" />
+                </Field>
+                <label className="text-xs font-semibold sm:col-span-2">
+                  Description
+                  <textarea name="description" rows={3} defaultValue={editingCategory?.description || ""} className="input-ui mt-2 resize-none" />
+                </label>
+                <label className="text-xs font-semibold sm:col-span-2">
+                  Category image
+                  <div className="relative mt-2">
+                    <input
+                      name="image"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      onChange={handleCategoryImageChange}
+                      className="sr-only"
+                      id="category-image-upload"
+                    />
+                    <label htmlFor="category-image-upload" className="block w-full rounded-2xl border border-dashed border-black/15 bg-white p-4 text-xs cursor-pointer transition hover:border-black/30">
+                      {categoryImagePreview ? (
+                        <>
+                          <img src={categoryImagePreview} alt="Preview" className="mx-auto h-32 w-auto object-contain rounded-xl" />
+                          <p className="mt-2 text-center text-xs text-[#85847d]">Click to change image</p>
+                        </>
+                      ) : (
+                        <span className="flex flex-col items-center gap-1">
+                          <Upload size={24} className="text-[#85847d]" />
+                          <span>Upload Image</span>
+                        </span>
+                      )}
+                    </label>
+                  </div>
+                  <span className="mt-2 flex items-center gap-2 text-[11px] font-normal text-[#85847d]">
+                    <Upload size={13} /> JPG, PNG, WebP or AVIF, maximum 5 MB. Optional — stored in Supabase Storage.
+                  </span>
+                  {categoryImagePreview && !categoryImage && editingCategory?.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryImagePreview(null);
+                        setEditingCategory({ ...editingCategory, imageUrl: null });
+                      }}
+                      className="mt-2 text-xs text-red-600 hover:underline"
+                    >
+                      Remove image
+                    </button>
+                  )}
+                </label>
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={closeCategoryModal}
+                  className="rounded-full border border-black/8 bg-white px-5 py-3 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button className="rounded-full bg-[#191a17] px-6 py-3 text-xs font-semibold text-white">
+                  {editingCategory ? "Save category" : "Create category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+
+        {staffModal ? (
+          <div className="modal-backdrop">
+            <form
+              onSubmit={createStaff}
+              className="modal-card max-w-xl p-5 md:p-7"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-semibold">Add staff account</h2>
+                <button
+                  type="button"
+                  onClick={() => setStaffModal(false)}
+                  className="grid size-10 place-items-center rounded-full bg-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="Name">
+                  <input name="name" required className="input-ui mt-2" />
+                </Field>
+                <Field label="Email">
                   <input
-                    name="password"
-                    type={showStaffPassword ? "text" : "password"}
-                    minLength={8}
-                    maxLength={16}
+                    name="email"
+                    type="email"
                     required
                     className="input-ui mt-2"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowStaffPassword(!showStaffPassword)}
-                    className="text-xs text-[#85847d] hover:text-[#55544f]"
-                  >
-                    <EyeOff size={16} />
-                  </button>
-                </div>
-              </Field>
-            </div>
-            <button className="mt-6 w-full rounded-full bg-[#191a17] py-3.5 text-xs font-semibold text-white">
-              Create account
-            </button>
-          </form>
-        </div>
-      ) : null}
-    </div>
+                </Field>
+                <Field label="Phone">
+                  <input name="phone" type="tel" pattern="^\+?\d{8,15}$" className="input-ui mt-2" />
+                </Field>
+                <Field label="Role">
+                  <select name="role" className="input-ui mt-2">
+                    <option value="DELIVERY">Delivery rider</option>
+                    <option value="ADMIN">Administrator</option>
+                  </select>
+                </Field>
+                <Field label="Temporary password">
+                  <div className="flex items-center gap-2">
+                    <input
+                      name="password"
+                      type={showStaffPassword ? "text" : "password"}
+                      minLength={8}
+                      maxLength={16}
+                      required
+                      className="input-ui mt-2"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffPassword(!showStaffPassword)}
+                      className="text-xs text-[#85847d] hover:text-[#55544f]"
+                    >
+                      {showStaffPassword ? <Eye size={16} /> : <EyeOff size={16} />}
+                    </button>
+                  </div>
+                </Field>
+              </div>
+              <button className="mt-6 w-full rounded-full bg-[#191a17] py-3.5 text-xs font-semibold text-white">
+                Create account
+              </button>
+            </form>
+          </div>
+        ) : null}
+      </div>
+    </AdminShell>
   );
 }
 
